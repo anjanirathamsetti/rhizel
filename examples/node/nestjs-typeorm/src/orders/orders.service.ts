@@ -33,7 +33,7 @@ export class OrdersService {
 
   /**
    * Re-check every order: loads each one with its own query (an N+1 on purpose, to show how
-   * StackLens folds repeated calls and their SQL), prices it and runs a risk check.
+   * Rhizel folds repeated calls and their SQL), prices it and runs a risk check.
    */
   async audit(limit = 300) {
     const ids = await this.orders.find({ select: { id: true }, order: { id: 'ASC' }, take: limit });

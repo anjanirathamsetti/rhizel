@@ -32,7 +32,7 @@ const parent = {
   service: 'orders-api',
 } satisfies Required<TraceParent>;
 const sdk = {
-  name: 'stacklens-python-tracer',
+  name: 'rhizel-python-tracer',
   version: '0.1.0',
   language: 'python',
   runtime: 'CPython 3.12.4',

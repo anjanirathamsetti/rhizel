@@ -3,7 +3,7 @@ const shippingClient = require('../clients/shipping.client');
 
 class CheckoutService {
   /**
-   * Look up the customer's invoice in billing-api (runs StackLens), get a shipping quote from
+   * Look up the customer's invoice in billing-api (runs Rhizel), get a shipping quote from
    * shipping-service (doesn't), then place the order in billing-api.
    */
   async checkout(userId, items, zip = '94107') {

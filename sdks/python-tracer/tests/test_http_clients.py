@@ -5,8 +5,8 @@ import urllib.request
 
 import pytest
 
-import stacklens
-from stacklens.integrations.wsgi import StackLensMiddleware
+import rhizel
+from rhizel.integrations.wsgi import RhizelMiddleware
 from conftest import LiveServer, assert_valid_trace, configure, span, spans_by_name
 
 requests = pytest.importorskip("requests")
@@ -32,7 +32,7 @@ def callee(environ, start_response):
 
 @pytest.fixture
 def server():
-    s = LiveServer(StackLensMiddleware(callee))
+    s = LiveServer(RhizelMiddleware(callee))
     yield s
     s.close()
 
@@ -62,7 +62,7 @@ def check_linked(caller, child, method="GET", status=200):
 @pytest.mark.parametrize("client", ["requests", "httpx", "urllib3", "urllib"])
 def test_get_is_traced_and_linked(captured, server, client):
     url = f"{server.url}/orders/1?api_key=secret&page=2"
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         if client == "requests":
             body = requests.get(url, headers={"Authorization": "Bearer x"}, timeout=5).json()
         elif client == "httpx":
@@ -86,7 +86,7 @@ def test_get_is_traced_and_linked(captured, server, client):
 
 
 def test_requests_post_json_body_and_single_span(captured, server):
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         requests.post(f"{server.url}/orders/7", json={"sku": "kb-01", "password": "p"}, timeout=5)
     caller, children = caller_and_child(captured)
     s = check_linked(caller, children[0], method="POST")
@@ -96,7 +96,7 @@ def test_requests_post_json_body_and_single_span(captured, server):
 
 
 async def test_httpx_async_client(captured, server):
-    async with stacklens.trace("caller"):
+    async with rhizel.trace("caller"):
         async with httpx.AsyncClient() as client:
             r1, r2 = await asyncio.gather(client.get(f"{server.url}/orders/1"), client.get(f"{server.url}/orders/2"))
     assert r1.status_code == r2.status_code == 200
@@ -110,7 +110,7 @@ async def test_httpx_async_client(captured, server):
 
 
 def test_5xx_marks_the_call_failed(captured, server):
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         r = requests.get(f"{server.url}/fail/now", timeout=5)
     assert r.status_code == 503
     caller, _ = caller_and_child(captured)
@@ -121,7 +121,7 @@ def test_5xx_marks_the_call_failed(captured, server):
 
 def test_connection_errors_are_recorded_and_reraised(captured):
     with pytest.raises(requests.ConnectionError):
-        with stacklens.trace("caller"):
+        with rhizel.trace("caller"):
             requests.get("http://127.0.0.1:9/orders/1", timeout=2)
     caller = captured.one("caller")
     s = next(x for x in caller["spans"] if "outbound" in x)
@@ -130,7 +130,7 @@ def test_connection_errors_are_recorded_and_reraised(captured):
 
 
 def test_binary_bodies_are_summarized(captured, server):
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         requests.get(f"{server.url}/image/1", timeout=5)
     caller, _ = caller_and_child(captured)
     s = next(x for x in caller["spans"] if "outbound" in x)
@@ -139,7 +139,7 @@ def test_binary_bodies_are_summarized(captured, server):
 
 def test_propagate_to_keeps_headers_from_other_hosts(server):
     cap = configure(propagate_to=["billing.internal"])
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         body = requests.get(f"{server.url}/orders/1", timeout=5).json()
     assert body["traceparent"] is None
     caller = cap.one("caller")
@@ -149,11 +149,11 @@ def test_propagate_to_keeps_headers_from_other_hosts(server):
 
 def test_propagate_false_and_capture_outbound_false(server):
     cap = configure(propagate=False)
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         assert requests.get(f"{server.url}/orders/1", timeout=5).json()["traceparent"] is None
     cap.flush()
     cap = configure(capture_outbound=False)
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         assert requests.get(f"{server.url}/orders/1", timeout=5).json()["traceparent"].startswith("00-")
     caller = next(t for t in cap.flush() if t["name"] == "caller")
     assert not [x for x in caller["spans"] if "outbound" in x]
@@ -161,7 +161,7 @@ def test_propagate_false_and_capture_outbound_false(server):
 
 def test_existing_traceparent_is_kept(captured, server):
     mine = "00-11111111111111111111111111111111-2222222222222222-01"
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         body = requests.get(f"{server.url}/orders/1", headers={"traceparent": mine}, timeout=5).json()
     assert body["traceparent"] == mine
 
@@ -169,14 +169,14 @@ def test_existing_traceparent_is_kept(captured, server):
 def test_calls_outside_traces_and_to_the_collector_are_not_recorded(server):
     cap = configure(endpoint=f"{server.url}/api/ingest")
     requests.get(f"{server.url}/orders/1", timeout=5)
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         requests.post(f"{server.url}/api/ingest", json={"traces": []}, timeout=5)
     caller = next(t for t in cap.flush() if t["name"] == "caller")
     assert not [x for x in caller["spans"] if "outbound" in x]
 
 
 def test_repeated_calls_collapse(captured, server):
-    with stacklens.trace("caller"):
+    with rhizel.trace("caller"):
         for i in range(15):
             requests.get(f"{server.url}/orders/{i + 1}", timeout=5)
     caller = next(t for t in captured.flush() if t["name"] == "caller")

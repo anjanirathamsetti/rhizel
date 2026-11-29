@@ -5,11 +5,11 @@ import pytest
 
 django = pytest.importorskip("django")
 
-import stacklens  # noqa: E402
+import rhizel  # noqa: E402
 from conftest import assert_valid_trace, span, spans_by_name  # noqa: E402
 
-urls = types.ModuleType("stacklens_test_urls")
-sys.modules["stacklens_test_urls"] = urls
+urls = types.ModuleType("rhizel_test_urls")
+sys.modules["rhizel_test_urls"] = urls
 
 from django.conf import settings  # noqa: E402
 
@@ -18,8 +18,8 @@ if not settings.configured:
         DEBUG=False,
         SECRET_KEY="test",
         ALLOWED_HOSTS=["*"],
-        ROOT_URLCONF="stacklens_test_urls",
-        MIDDLEWARE=["stacklens.integrations.django.StackLensMiddleware", "django.middleware.common.CommonMiddleware"],
+        ROOT_URLCONF="rhizel_test_urls",
+        MIDDLEWARE=["rhizel.integrations.django.RhizelMiddleware", "django.middleware.common.CommonMiddleware"],
         DATABASES={"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": ":memory:"}},
         INSTALLED_APPS=["django.contrib.contenttypes"],
         LOGGING_CONFIG=None,
@@ -46,7 +46,7 @@ class AccountRepository:
                 c.execute("SELECT %s", [i])
 
 
-stacklens.instrument_class(AccountRepository)
+rhizel.instrument_class(AccountRepository)
 repo = AccountRepository()
 
 
@@ -77,7 +77,7 @@ def test_request_view_and_sql_spans(captured, client):
     assert r.status_code == 200
     t = captured.one()
     assert_valid_trace(t)
-    assert r["x-stacklens-trace-id"] == t["id"]
+    assert r["x-rhizel-trace-id"] == t["id"]
     assert t["name"] == "GET /accounts/<int:pk>/" and t["http"]["route"] == "/accounts/<int:pk>/"
     assert t["http"]["request"]["params"] == {"pk": 7} and t["http"]["request"]["query"] == {"expand": "1"}
     assert t["http"]["response"]["body"] == {"id": 7, "name": "ada"}

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Runs before `npm run dev` (stacklens/frontend "predev").
+ * Runs before `npm run dev` (rhizel/frontend "predev").
  *
  * Cloud-synced folders (iCloud Desktop & Documents, Dropbox, OneDrive, Google Drive) fight with
  * dev servers: they create conflict copies such as "src/lib 2" or "BUILD_ID 2" and touch files
@@ -65,9 +65,9 @@ function cloudSyncedBy(dir) {
 }
 
 const removed = [];
-for (const top of ['stacklens', 'packages', 'sdks', 'examples', 'deploy', 'scripts', 'docs', '.github'])
+for (const top of ['rhizel', 'packages', 'sdks', 'examples', 'deploy', 'scripts', 'docs', '.github'])
   removeEmptyConflictDirs(path.join(root, top), removed);
-if (removed.length) console.log(`[stacklens] removed ${removed.length} empty sync-conflict folder(s): ${removed.join(', ')}`);
+if (removed.length) console.log(`[rhizel] removed ${removed.length} empty sync-conflict folder(s): ${removed.join(', ')}`);
 
 /**
  * macOS File Provider (iCloud Drive) skips items carrying this extended attribute, whatever their
@@ -108,9 +108,9 @@ const provider = cloudSyncedBy(root);
 if (provider) {
   const generated = [
     'node_modules',
-    'stacklens/frontend/.next',
-    'stacklens/frontend/.next.nosync',
-    ...['stacklens/frontend', 'stacklens/backend'].map((d) => `${d}/node_modules`).filter((rel) => fs.existsSync(path.join(root, rel))),
+    'rhizel/frontend/.next',
+    'rhizel/frontend/.next.nosync',
+    ...['rhizel/frontend', 'rhizel/backend'].map((d) => `${d}/node_modules`).filter((rel) => fs.existsSync(path.join(root, rel))),
     // packages/* and sdks/* (built to dist), examples/<language>/* (node_modules only)
     ...['packages', 'sdks', ...listDirs('examples').map((d) => `examples/${d}`)].flatMap((top) =>
       listDirs(top)
@@ -119,13 +119,13 @@ if (provider) {
     ),
   ];
   const flagged = excludeFromSync(generated);
-  if (flagged.length) console.log(`[stacklens] excluded from ${provider} sync: ${flagged.join(', ')}`);
+  if (flagged.length) console.log(`[rhizel] excluded from ${provider} sync: ${flagged.join(', ')}`);
 }
 if (provider) {
   const y = (s) => (process.stdout.isTTY ? `\x1b[33m${s}\x1b[0m` : s);
   console.warn(
     y(`
-[stacklens] This repo is inside a folder synced by ${provider}:
+[rhizel] This repo is inside a folder synced by ${provider}:
             ${root}
   Build output and node_modules are excluded from sync, but source files are still synced and
   can get conflict copies. For the most reliable setup, move the repo to a folder that isn't

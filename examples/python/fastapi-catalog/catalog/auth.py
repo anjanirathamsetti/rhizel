@@ -1,10 +1,10 @@
-"""Toy bearer-token auth: real apps would verify a JWT. Sets the StackLens user for the trace."""
+"""Toy bearer-token auth: real apps would verify a JWT. Sets the Rhizel user for the trace."""
 
 from typing import Optional
 
 from fastapi import Header, HTTPException
 
-import stacklens
+import rhizel
 
 TOKENS = {
     "tok_ada": {"id": 1, "email": "ada@shop.test", "role": "customer"},
@@ -24,7 +24,7 @@ def current_user(authorization: Optional[str] = Header(default=None)) -> dict:
     user = TOKENS.get(authorization.split(" ", 1)[1].strip())
     if user is None:
         raise AuthError(401, "invalid or expired token")
-    stacklens.set_user(user["id"])
+    rhizel.set_user(user["id"])
     return user
 
 

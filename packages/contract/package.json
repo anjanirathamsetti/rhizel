@@ -1,7 +1,7 @@
 {
-  "name": "@stacklens/types",
+  "name": "@rhizel/types",
   "version": "0.1.0",
-  "description": "Shared trace contract between the StackLens SDK and server",
+  "description": "Shared trace contract between the Rhizel SDK and server",
   "license": "MIT",
   "repository": {
     "type": "git",

@@ -2,7 +2,7 @@
 
 Production-shaped services traced with the [Python SDK](../../sdks/python-tracer/README.md). They call each other and the [Node examples](../node), so one request crosses languages.
 
-| Service | Folder | Port | Stack | StackLens |
+| Service | Folder | Port | Stack | Rhizel |
 |---|---|---|---|---|
 | catalog-api | `fastapi-catalog/` | 3011 | FastAPI, SQLAlchemy (SQLite), httpx, Celery producer | yes |
 | inventory-api | `flask-inventory/` | 3012 | Flask, SQLAlchemy (SQLite), requests | yes |
@@ -39,12 +39,12 @@ npm ci && npm run build:packages
 
 The SQLite databases and the Celery broker folder are created in `examples/python/.data/` on first start (delete it to reset).
 
-## Sample data in a throwaway StackLens server
+## Sample data in a throwaway Rhizel server
 
-Start a StackLens server with its own data folder on port 4310 (your server on 4300 is untouched):
+Start a Rhizel server with its own data folder on port 4310 (your server on 4300 is untouched):
 
 ```bash
-STACKLENS_DATA_DIR=$TMPDIR/stacklens-python-test NEXT_DIST_DIR=.next-test npm exec -w stacklens/frontend -- next dev -p 4310
+RHIZEL_DATA_DIR=$TMPDIR/rhizel-python-test NEXT_DIST_DIR=.next-test npm exec -w rhizel/frontend -- next dev -p 4310
 ```
 
 Then, in another terminal, start every example, send traffic and stop them again:
@@ -53,11 +53,11 @@ Then, in another terminal, start every example, send traffic and stop them again
 npm run sample:python -- --requests 600
 ```
 
-Open http://localhost:4310 (create an admin account on first use). Delete `$TMPDIR/stacklens-python-test` to start over. `npm run sample:python` refuses to send to port 4300 unless you pass `--main`.
+Open http://localhost:4310 (create an admin account on first use). Delete `$TMPDIR/rhizel-python-test` to start over. `npm run sample:python` refuses to send to port 4300 unless you pass `--main`.
 
 ### Into the demo server (port 4200)
 
-The `stacklens-demo` launch entry runs a demo server on port 4200 with data in `~/.stacklens/demo-data`. With it running:
+The `rhizel-demo` launch entry runs a demo server on port 4200 with data in `~/.rhizel/demo-data`. With it running:
 
 ```bash
 npm run sample:python -- --endpoint http://localhost:4200/api/ingest --requests 1500
@@ -66,14 +66,14 @@ npm run sample:python -- --endpoint http://localhost:4200/api/ingest --requests 
 ### Running the services yourself
 
 ```bash
-STACKLENS_ENDPOINT=http://localhost:4310/api/ingest BILLING_URL=http://localhost:3032 SHIPPING_URL=http://localhost:3033 npm run example:python
+RHIZEL_ENDPOINT=http://localhost:4310/api/ingest BILLING_URL=http://localhost:3032 SHIPPING_URL=http://localhost:3033 npm run example:python
 ```
 
 ```bash
 EXPRESS_URL=http://localhost:3031 npm run traffic:python -- --rps 5
 ```
 
-`example:python` starts catalog-api, inventory-api, the worker and the providers together (Ctrl-C stops all of them); start the Node examples on 3031–3033 with `PORT=…` and `STACKLENS_ENDPOINT=…` (and `CATALOG_URL=http://localhost:3011` for orders-api) as in [cross-service tracing](../../docs/cross-service-tracing.md). Each service on its own: `uvicorn catalog.main:app --port 3011` in `fastapi-catalog/`, `python -m inventory.app` in `flask-inventory/`, `celery -A notifications.worker worker --pool=threads -c 4` in `celery-worker/`.
+`example:python` starts catalog-api, inventory-api, the worker and the providers together (Ctrl-C stops all of them); start the Node examples on 3031–3033 with `PORT=…` and `RHIZEL_ENDPOINT=…` (and `CATALOG_URL=http://localhost:3011` for orders-api) as in [cross-service tracing](../../docs/cross-service-tracing.md). Each service on its own: `uvicorn catalog.main:app --port 3011` in `fastapi-catalog/`, `python -m inventory.app` in `flask-inventory/`, `celery -A notifications.worker worker --pool=threads -c 4` in `celery-worker/`.
 
 ## What to look at
 

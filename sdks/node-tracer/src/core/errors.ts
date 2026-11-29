@@ -1,7 +1,7 @@
 import type { SpanError } from '../types';
 
 /** Stack frames that belong to the tracer itself – hidden so stacks point at user code. */
-const OWN_FRAMES = /[\\/](@stacklens[\\/]tracer|packages[\\/]tracer)[\\/]dist[\\/]|node:internal\/async_local_storage/;
+const OWN_FRAMES = /[\\/](@rhizel[\\/]tracer|packages[\\/]tracer)[\\/]dist[\\/]|node:internal\/async_local_storage/;
 
 function cleanStack(stack?: string): string | undefined {
   return stack

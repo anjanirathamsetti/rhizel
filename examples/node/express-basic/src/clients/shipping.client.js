@@ -1,4 +1,4 @@
-// Calls the shipping service, which does NOT run StackLens. StackLens still records each request
+// Calls the shipping service, which does NOT run Rhizel. Rhizel still records each request
 // and response on the outgoing-call span; the API key header is redacted before it leaves the process.
 const axios = require('axios');
 

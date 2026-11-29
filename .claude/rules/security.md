@@ -1,5 +1,5 @@
 ---
-description: Security requirements for all StackLens changes
+description: Security requirements for all Rhizel changes
 ---
 
 # Security rules

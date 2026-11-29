@@ -1,33 +1,48 @@
-# Deploying the StackLens server
+# Deploying the Rhizel server
 
 The server is one process: collector API + UI on a single port (default `4300`).
 
 ## From source
 
-StackLens isn't published to npm yet (the `stacklens` name on npm belongs to an unrelated package).
+Rhizel isn't published to npm yet. Once it is, `npx rhizel` will run this same CLI.
 
 ```bash
 npm install && npm run build
 npm start                                    # http://localhost:4300
-node stacklens/frontend/bin/stacklens.mjs --port 8080 --data-dir ./data
+node rhizel/frontend/bin/rhizel.mjs --port 8080 --data-dir ./data
 ```
+
+## Upgrading from StackLens
+
+Rhizel was called StackLens before. Existing setups keep working without changes:
+
+| Before | Now | Old name still accepted? |
+|---|---|---|
+| `STACKLENS_*` environment variables | `RHIZEL_*` | Yes, used when the `RHIZEL_*` variable isn't set (server and both SDKs) |
+| `~/.stacklens/data` | `~/.rhizel/data` | Yes, used when `~/.rhizel/data` doesn't exist |
+| `stacklens_session` cookie | `rhizel_session` | Yes, replaced at the next sign-in or sign-out |
+| `slk_…` API keys | `rzl_…` for new keys | Yes |
+| `x-stacklens-key`, `x-stacklens-trace-id`, `tracestate: stacklens=` | `x-rhizel-…`, `tracestate: rhizel=` | Yes, read from older SDKs |
+| `@stacklens/node-tracer`, `stacklens-python-tracer` (`import stacklens`) | `@rhizel/node-tracer`, `rhizel-python-tracer` (`import rhizel`) | No (rename the dependency and imports) |
+
+Internal database table names (`stacklens_meta`, `stacklens_migrations`) and the `stacklens_traces` notify channel keep their names, so existing databases need no migration.
 
 ## Docker
 
 ```bash
-docker build -f deploy/docker/Dockerfile -t stacklens .
-docker run -p 4300:4300 -e DATABASE_URL=postgres://user:pass@db:5432/stacklens stacklens   # production
-docker run -p 4300:4300 -v stacklens-data:/data stacklens                                   # embedded PostgreSQL
+docker build -f deploy/docker/Dockerfile -t rhizel .
+docker run -p 4300:4300 -e DATABASE_URL=postgres://user:pass@db:5432/rhizel rhizel   # production
+docker run -p 4300:4300 -v rhizel-data:/data rhizel                                   # embedded PostgreSQL
 ```
 
-`npm run docker:up` (`docker compose -f deploy/docker-compose.yml up --build`) starts StackLens together with PostgreSQL 17.
+`npm run docker:up` (`docker compose -f deploy/docker-compose.yml up --build`) starts Rhizel together with PostgreSQL 17.
 
 ## Database
 
-StackLens stores everything in PostgreSQL: traces, error events, incidents and user settings.
+Rhizel stores everything in PostgreSQL: traces, error events, incidents and user settings.
 
-- **External server (recommended for production):** set `DATABASE_URL`. StackLens creates its tables on first start; migrations are applied automatically under an advisory lock. Any PostgreSQL 14+ works (RDS, Cloud SQL, Azure, Neon, Supabase…). Use `STACKLENS_DB_SSL=require` for managed databases.
-- **Embedded:** without `DATABASE_URL`, an embedded PostgreSQL (PGlite) keeps data in `STACKLENS_DATA_DIR/pg`. It's fine for a single developer, but use a real server for teams and production.
+- **External server (recommended for production):** set `DATABASE_URL`. Rhizel creates its tables on first start; migrations are applied automatically under an advisory lock. Any PostgreSQL 14+ works (RDS, Cloud SQL, Azure, Neon, Supabase…). Use `RHIZEL_DB_SSL=require` for managed databases.
+- **Embedded:** without `DATABASE_URL`, an embedded PostgreSQL (PGlite) keeps data in `RHIZEL_DATA_DIR/pg`. It's fine for a single developer, but use a real server for teams and production.
 - **Sizing:** a call tree is a few KB of `jsonb`. With the defaults (3k healthy + 2k error call trees, 100k summaries, 30 days), expect well under 1 GB.
 
 The image runs as a non-root user, keeps data in the `/data` volume, and has a `HEALTHCHECK` on `GET /api/health`.
@@ -38,32 +53,32 @@ The image runs as a non-root user, keeps data in the `/data` volume, and has a `
 |---|---|---|
 | `PORT` / `HOSTNAME` | `4300` / `0.0.0.0` | Listen address |
 | `DATABASE_URL` | – (embedded) | PostgreSQL connection string |
-| `STACKLENS_DB_POOL_MAX` | `10` | Connection pool size |
-| `STACKLENS_DB_SSL` | – | `require` / `true` / `no-verify` |
-| `STACKLENS_RETENTION_DAYS` | `30` | Delete summaries older than this |
-| `STACKLENS_DATA_DIR` | `~/.stacklens/data` (`/data` in Docker) | Embedded database folder |
-| `STACKLENS_MAX_TRACES` | `3000` | Healthy call trees in memory |
-| `STACKLENS_MAX_ERROR_TRACES` | `2000` | Extra budget for traces with errors |
-| `STACKLENS_MAX_SUMMARIES` | `100000` | Request summaries for metrics |
-| `STACKLENS_PUBLIC_URL` | request origin | Base URL used in incident links; `https://` also marks session cookies `Secure` |
-| `STACKLENS_ADMIN_EMAIL` / `STACKLENS_ADMIN_PASSWORD` | – | Creates the first admin at startup when no account exists |
-| `STACKLENS_TRUST_PROXY` | off | Set to `1` behind a reverse proxy that overwrites `X-Forwarded-For`, so sign-in rate limits and the audit log use the real client address |
-| `STACKLENS_AI_API_KEY` | – | Key for the AI provider chosen in Admin → AI assistant |
+| `RHIZEL_DB_POOL_MAX` | `10` | Connection pool size |
+| `RHIZEL_DB_SSL` | – | `require` / `true` / `no-verify` |
+| `RHIZEL_RETENTION_DAYS` | `30` | Delete summaries older than this |
+| `RHIZEL_DATA_DIR` | `~/.rhizel/data` (`/data` in Docker) | Embedded database folder |
+| `RHIZEL_MAX_TRACES` | `3000` | Healthy call trees in memory |
+| `RHIZEL_MAX_ERROR_TRACES` | `2000` | Extra budget for traces with errors |
+| `RHIZEL_MAX_SUMMARIES` | `100000` | Request summaries for metrics |
+| `RHIZEL_PUBLIC_URL` | request origin | Base URL used in incident links; `https://` also marks session cookies `Secure` |
+| `RHIZEL_ADMIN_EMAIL` / `RHIZEL_ADMIN_PASSWORD` | – | Creates the first admin at startup when no account exists |
+| `RHIZEL_TRUST_PROXY` | off | Set to `1` behind a reverse proxy that overwrites `X-Forwarded-For`, so sign-in rate limits and the audit log use the real client address |
+| `RHIZEL_AI_API_KEY` | – | Key for the AI provider chosen in Admin → AI assistant |
 | `SERVICENOW_INSTANCE`, `SERVICENOW_USERNAME`/`SERVICENOW_PASSWORD` or `SERVICENOW_TOKEN` | – | Enables real ServiceNow incidents |
 | `SERVICENOW_ASSIGNMENT_GROUP`, `SERVICENOW_CALLER_ID`, `SERVICENOW_CATEGORY`, `SERVICENOW_CLOSE_CODE` | – | Incident defaults |
 
-See [`stacklens/frontend/.env.example`](../stacklens/frontend/.env.example).
+See [`rhizel/frontend/.env.example`](../rhizel/frontend/.env.example).
 
 ## Pointing apps at it
 
-Set `STACKLENS_ENDPOINT=http://<server>:4300/api/ingest` in each instrumented app, or pass `endpoint` to `stacklens.init()`.
+Set `RHIZEL_ENDPOINT=http://<server>:4300/api/ingest` in each instrumented app, or pass `endpoint` to `rhizel.init()`.
 
-If an admin has turned on **Require an API key** (Admin → API keys), also set `STACKLENS_API_KEY` (or pass `apiKey`). The tracer sends it as `Authorization: Bearer slk_…`.
+If an admin has turned on **Require an API key** (Admin → API keys), also set `RHIZEL_API_KEY` (or pass `apiKey`). The tracer sends it as `Authorization: Bearer slk_…`.
 
 ## Accounts and roles
 
-- **First run:** the first visitor creates the admin account at `/welcome`. On a server others can reach, set `STACKLENS_ADMIN_EMAIL` and `STACKLENS_ADMIN_PASSWORD` instead, so nobody else can claim it first.
-- **Adding people:** admins add users in Admin → Users and hand over the one-time password shown there. StackLens doesn't send email. New users choose their own password at first sign-in.
+- **First run:** the first visitor creates the admin account at `/welcome`. On a server others can reach, set `RHIZEL_ADMIN_EMAIL` and `RHIZEL_ADMIN_PASSWORD` instead, so nobody else can claim it first.
+- **Adding people:** admins add users in Admin → Users and hand over the one-time password shown there. Rhizel doesn't send email. New users choose their own password at first sign-in.
 - **Roles:**
   - **Viewer** can read everything.
   - **Member** can also create saved views, SLOs and incidents.
@@ -78,4 +93,4 @@ If an admin has turned on **Require an API key** (Admin → API keys), also set 
 ## Notes
 
 - **Replicas:** with an external PostgreSQL you can run several replicas behind a load balancer. Live updates fan out through LISTEN/NOTIFY and retention runs on one replica at a time. The embedded database supports a single instance only. Sign-in rate limits are kept per replica.
-- **TLS:** serve StackLens over HTTPS in production (behind your ingress or a reverse proxy that sets `X-Forwarded-Proto`), so session cookies are only sent over TLS.
+- **TLS:** serve Rhizel over HTTPS in production (behind your ingress or a reverse proxy that sets `X-Forwarded-Proto`), so session cookies are only sent over TLS.

@@ -3,7 +3,7 @@ import type { TraceParent } from '../types';
 /**
  * W3C Trace Context (https://www.w3.org/TR/trace-context/) helpers.
  *
- * StackLens trace ids are 16 random bytes (32 hex) and span ids 8 bytes (16 hex) – the same widths
+ * Rhizel trace ids are 16 random bytes (32 hex) and span ids 8 bytes (16 hex) – the same widths
  * as `traceparent`, so ids are passed through unchanged. The callee keeps its own trace id and
  * records the caller as `parent`; the server joins the two trees at read time.
  */
@@ -14,7 +14,9 @@ const HEX16 = /^[0-9a-f]{16}$/;
 const ZERO = /^0+$/;
 
 /** Name of our entry in the `tracestate` header. */
-export const TRACESTATE_KEY = 'stacklens';
+export const TRACESTATE_KEY = 'rhizel';
+/** Key used before the rename; still read so older callers show up as the caller. */
+const LEGACY_TRACESTATE_KEY = 'stacklens';
 
 /** `00-<trace id>-<span id>-01`. Ids that aren't already W3C-shaped are hashed into shape. */
 export function formatTraceparent(traceId: string, spanId: string): string {
@@ -31,7 +33,7 @@ export function parseTraceparent(header: unknown): { traceId: string; spanId: st
   return { traceId: m[2], spanId: m[3] };
 }
 
-/** `stacklens=<application>` – lets the callee show who called it without a server round trip. */
+/** `rhizel=<application>` – lets the callee show who called it without a server round trip. */
 export function formatTracestate(application: string): string {
   // values: printable ASCII except "," and "=", at most 256 chars, no trailing space
   const value = application
@@ -47,7 +49,8 @@ export function parseTracestate(header: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   for (const member of value.split(',')) {
     const eq = member.indexOf('=');
-    if (eq > 0 && member.slice(0, eq).trim() === TRACESTATE_KEY) return member.slice(eq + 1).trim() || undefined;
+    if (eq > 0 && [TRACESTATE_KEY, LEGACY_TRACESTATE_KEY].includes(member.slice(0, eq).trim()))
+      return member.slice(eq + 1).trim() || undefined;
   }
   return undefined;
 }

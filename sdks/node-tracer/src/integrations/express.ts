@@ -71,7 +71,7 @@ export function expressMiddleware(options: ExpressMiddlewareOptions = {}) {
   const captureRequest = options.captureRequest ?? true;
   const captureResponse = options.captureResponse ?? true;
 
-  return function stacklensMiddleware(req: Req, res: Res, next: Next) {
+  return function rhizelMiddleware(req: Req, res: Res, next: Next) {
     const path: string = (req.originalUrl ?? req.url ?? '/').split('?')[0];
     if (!tracer.shouldSample() || tracer.isIgnoredPath(path)) return next();
 
@@ -85,10 +85,10 @@ export function expressMiddleware(options: ExpressMiddlewareOptions = {}) {
     } catch {
       /* malformed headers */
     }
-    req.stacklensTraceId = trace.record.id;
+    req.rhizelTraceId = trace.record.id;
     try {
       // lets an instrumented caller record which trace this request became (see http-client)
-      res.setHeader?.('x-stacklens-trace-id', trace.record.id);
+      res.setHeader?.('x-rhizel-trace-id', trace.record.id);
     } catch {
       /* headers already sent */
     }

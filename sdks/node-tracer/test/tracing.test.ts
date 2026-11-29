@@ -1,7 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { instrument, stacklens, wrapFunction, type TraceRecord } from '../src';
+import { instrument, rhizel, wrapFunction, type TraceRecord } from '../src';
 
 const exported: TraceRecord[] = [];
 const nextTrace = () =>
@@ -16,7 +16,7 @@ const nextTrace = () =>
   });
 
 beforeAll(() => {
-  stacklens.init({ application: 'test-app', exporter: (t) => exported.push(t), settleMs: 0, captureConsole: false, debug: false });
+  rhizel.init({ application: 'test-app', exporter: (t) => exported.push(t), settleMs: 0, captureConsole: false, debug: false });
 });
 beforeEach(() => {
   exported.length = 0;
@@ -50,10 +50,10 @@ describe('wrapFunction', () => {
     expect(exported).toHaveLength(0);
   });
 
-  it('records nested calls, arguments, results and types inside stacklens.trace()', async () => {
+  it('records nested calls, arguments, results and types inside rhizel.trace()', async () => {
     const service = instrument(new UserService(instrument(new UserRepository())));
     const pending = nextTrace();
-    await stacklens.trace('job:test', () => service.getProfile(1));
+    await rhizel.trace('job:test', () => service.getProfile(1));
     const trace = await pending;
 
     const byName = Object.fromEntries(trace.spans.map((s) => [s.name, s]));
@@ -68,7 +68,7 @@ describe('wrapFunction', () => {
   it('records errors with their HTTP status', async () => {
     const service = instrument(new UserService(instrument(new UserRepository())));
     const pending = nextTrace();
-    await expect(stacklens.trace('job:fail', () => service.getProfile(9))).rejects.toThrow('User 9 not found');
+    await expect(rhizel.trace('job:fail', () => service.getProfile(9))).rejects.toThrow('User 9 not found');
     const trace = await pending;
     const span = trace.spans.find((s) => s.name === 'UserService.getProfile')!;
     expect(span.status).toBe('error');
@@ -82,7 +82,7 @@ describe('express middleware', () => {
   beforeAll(async () => {
     const service = instrument(new UserService(instrument(new UserRepository())));
     const app = express();
-    app.use(stacklens.express());
+    app.use(rhizel.express());
     app.use(express.json());
     app.get('/users/:id', async (req, res) => {
       try {
@@ -102,7 +102,7 @@ describe('express middleware', () => {
   it('creates one trace per request with route, status, user and body', async () => {
     const pending = nextTrace();
     const res = await fetch(`${base}/users/1`, { headers: { 'x-user-id': 'u_1' } });
-    expect(res.headers.get('x-stacklens-trace-id')).toMatch(/^[0-9a-f]{32}$/);
+    expect(res.headers.get('x-rhizel-trace-id')).toMatch(/^[0-9a-f]{32}$/);
     const trace = await pending;
     expect(trace.http).toMatchObject({ method: 'GET', route: '/users/:id', statusCode: 200 });
     expect(trace.userId).toBe('u_1');

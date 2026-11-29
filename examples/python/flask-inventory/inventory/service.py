@@ -51,7 +51,7 @@ class StockService:
 
 
 class SupplierClient:
-    """Purchase orders go to an external supplier API (doesn't run StackLens)."""
+    """Purchase orders go to an external supplier API (doesn't run Rhizel)."""
 
     def __init__(self, base_url: str):
         self.base_url = base_url

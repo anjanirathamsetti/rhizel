@@ -1,6 +1,6 @@
-// Calls catalog-api, the Python example (examples/python/fastapi-catalog). Both sides run StackLens, so the
+// Calls catalog-api, the Python example (examples/python/fastapi-catalog). Both sides run Rhizel, so the
 // request carries a W3C traceparent and catalog-api's call tree (FastAPI → services → SQL, and its own calls
-// to inventory-api and billing-api) links under this call in the StackLens UI.
+// to inventory-api and billing-api) links under this call in the Rhizel UI.
 const CATALOG_URL = process.env.CATALOG_URL || 'http://localhost:3011';
 const TOKENS = { 1: 'tok_ada', 2: 'tok_grace', 42: 'tok_ghost' };
 

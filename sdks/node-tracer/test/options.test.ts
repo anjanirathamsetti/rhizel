@@ -5,13 +5,21 @@ describe('resolveOptions', () => {
   it('reads environment variables', () => {
     const o = resolveOptions(
       {},
-      { STACKLENS_APP: 'svc', STACKLENS_PROJECT: 'p', STACKLENS_ENABLED: 'false', STACKLENS_ENDPOINT: 'http://x/api/ingest' },
+      { RHIZEL_APP: 'svc', RHIZEL_PROJECT: 'p', RHIZEL_ENABLED: 'false', RHIZEL_ENDPOINT: 'http://x/api/ingest' },
     );
     expect(o).toMatchObject({ application: 'svc', project: 'p', enabled: false, endpoint: 'http://x/api/ingest' });
   });
 
+  it('falls back to the pre-rename STACKLENS_* variables', () => {
+    const o = resolveOptions(
+      {},
+      { STACKLENS_APP: 'old', STACKLENS_API_KEY: 'slk_old', RHIZEL_PROJECT: 'new', STACKLENS_PROJECT: 'ignored' },
+    );
+    expect(o).toMatchObject({ application: 'old', apiKey: 'slk_old', project: 'new' });
+  });
+
   it('prefers explicit options over env', () => {
-    expect(resolveOptions({ application: 'explicit' }, { STACKLENS_APP: 'env' }).application).toBe('explicit');
+    expect(resolveOptions({ application: 'explicit' }, { RHIZEL_APP: 'env' }).application).toBe('explicit');
     expect(resolveOptions({ serviceName: 'alias' }, {}).application).toBe('alias');
   });
 
@@ -19,10 +27,10 @@ describe('resolveOptions', () => {
     expect(resolveOptions({}, {}).endpoint).toBe('http://localhost:4300/api/ingest');
   });
 
-  it('reads the API key from options or STACKLENS_API_KEY', () => {
+  it('reads the API key from options or RHIZEL_API_KEY', () => {
     expect(resolveOptions({}, {}).apiKey).toBeUndefined();
-    expect(resolveOptions({}, { STACKLENS_API_KEY: 'slk_env' }).apiKey).toBe('slk_env');
-    expect(resolveOptions({ apiKey: 'slk_opt' }, { STACKLENS_API_KEY: 'slk_env' }).apiKey).toBe('slk_opt');
+    expect(resolveOptions({}, { RHIZEL_API_KEY: 'rzl_env' }).apiKey).toBe('rzl_env');
+    expect(resolveOptions({ apiKey: 'rzl_opt' }, { RHIZEL_API_KEY: 'rzl_env' }).apiKey).toBe('rzl_opt');
   });
 });
 

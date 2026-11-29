@@ -10,4 +10,4 @@
 
 ## Notes
 
-<!-- Breaking changes, migrations, follow-ups. Changes to @stacklens/types must stay backwards compatible. -->
+<!-- Breaking changes, migrations, follow-ups. Changes to @rhizel/types must stay backwards compatible. -->

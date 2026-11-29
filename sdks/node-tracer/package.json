@@ -1,5 +1,5 @@
 {
-  "name": "@stacklens/node-tracer",
+  "name": "@rhizel/node-tracer",
   "version": "0.1.0",
   "description": "Drop-in call-tree tracing for Node.js backends – NestJS, Express and TypeORM",
   "license": "MIT",
@@ -54,7 +54,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@stacklens/types": "0.1.0"
+    "@rhizel/types": "0.1.0"
   },
   "devDependencies": {
     "@types/express": "^5.0.0",

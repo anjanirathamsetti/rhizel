@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conformance runner for the Python SDK: implements sdks/conformance/scenarios.json with stacklens and
+"""Conformance runner for the Python SDK: implements sdks/conformance/scenarios.json with rhizel and
 prints {"<scenario>": TraceRecord} to stdout. Standard library only.
 
     python3 sdks/conformance/python-tracer/run.py | node sdks/conformance/check.mjs -
@@ -14,11 +14,11 @@ from wsgiref.simple_server import WSGIRequestHandler, make_server
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "python-tracer", "src"))
 
-import stacklens  # noqa: E402
-from stacklens.integrations.wsgi import StackLensMiddleware  # noqa: E402
+import rhizel  # noqa: E402
+from rhizel.integrations.wsgi import RhizelMiddleware  # noqa: E402
 
 captured = []
-stacklens.init(application="conformance", enabled=True, sample_rate=1, capture_logging=False, settle_ms=0, exporter=captured.append)
+rhizel.init(application="conformance", enabled=True, sample_rate=1, capture_logging=False, settle_ms=0, exporter=captured.append)
 
 
 class OrderRepository:
@@ -66,12 +66,12 @@ class BatchService:
 
 class AuditService:
     def record(self, event):
-        stacklens.log("recorded", {"event": event})
+        rhizel.log("recorded", {"event": event})
         return True
 
 
 for cls in (OrderRepository, OrderService, OrderController, PaymentService, BatchHelper, BatchService, AuditService):
-    stacklens.instrument_class(cls)
+    rhizel.instrument_class(cls)
 
 scenarios = {
     "nested-calls": lambda: OrderController(OrderService(OrderRepository())).create({"sku": "A-1", "qty": 2}),
@@ -84,10 +84,10 @@ results = {}
 for name, fn in scenarios.items():
     captured.clear()
     try:
-        stacklens.trace(f"conformance.{name}", fn)
+        rhizel.trace(f"conformance.{name}", fn)
     except Exception:
         pass
-    stacklens.flush()
+    rhizel.flush()
     results[name] = captured[0] if captured else None
 
 
@@ -103,7 +103,7 @@ class QuietHandler(WSGIRequestHandler):
         pass
 
 
-server = make_server("127.0.0.1", 0, StackLensMiddleware(callee_app), handler_class=QuietHandler)
+server = make_server("127.0.0.1", 0, RhizelMiddleware(callee_app), handler_class=QuietHandler)
 threading.Thread(target=server.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{server.server_port}"
 captured.clear()
@@ -114,8 +114,8 @@ def call_orders():
         return json.loads(res.read())
 
 
-stacklens.trace("conformance.cross-service", call_orders)
-stacklens.flush()
+rhizel.trace("conformance.cross-service", call_orders)
+rhizel.flush()
 server.shutdown()
 results["cross-service"] = next((t for t in captured if t["name"] == "conformance.cross-service"), None)
 results["cross-service.child"] = next((t for t in captured if t.get("parent")), None)

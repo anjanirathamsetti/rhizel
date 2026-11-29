@@ -1,37 +1,37 @@
-# Production-like stack: the StackLens server backed by PostgreSQL.
+# Production-like stack: the Rhizel server backed by PostgreSQL.
 #   docker compose -f deploy/docker-compose.yml up --build   (or: npm run docker:up)
-# Then point your apps at STACKLENS_ENDPOINT=http://localhost:4300/api/ingest
+# Then point your apps at RHIZEL_ENDPOINT=http://localhost:4300/api/ingest
 services:
   postgres:
     image: postgres:17-alpine
     environment:
-      POSTGRES_DB: stacklens
-      POSTGRES_USER: stacklens
-      POSTGRES_PASSWORD: stacklens # change for anything beyond local use
+      POSTGRES_DB: rhizel
+      POSTGRES_USER: rhizel
+      POSTGRES_PASSWORD: rhizel # change for anything beyond local use
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U stacklens -d stacklens']
+      test: ['CMD-SHELL', 'pg_isready -U rhizel -d rhizel']
       interval: 5s
       timeout: 3s
       retries: 10
     restart: unless-stopped
 
-  stacklens:
+  rhizel:
     build:
       context: ..
       dockerfile: deploy/docker/Dockerfile
-    image: stacklens:local
+    image: rhizel:local
     depends_on:
       postgres:
         condition: service_healthy
     ports:
       - '4300:4300'
     environment:
-      DATABASE_URL: postgres://stacklens:stacklens@postgres:5432/stacklens
-      STACKLENS_RETENTION_DAYS: '30'
+      DATABASE_URL: postgres://rhizel:rhizel@postgres:5432/rhizel
+      RHIZEL_RETENTION_DAYS: '30'
       # SERVICENOW_INSTANCE: dev12345
-      # SERVICENOW_USERNAME: stacklens.integration
+      # SERVICENOW_USERNAME: rhizel.integration
       # SERVICENOW_PASSWORD: change-me
     restart: unless-stopped
 

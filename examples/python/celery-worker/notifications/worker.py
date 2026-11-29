@@ -6,10 +6,10 @@
 import os
 import sys
 
-import stacklens
-from stacklens.integrations.celery import instrument_celery
+import rhizel
+from rhizel.integrations.celery import instrument_celery
 
-stacklens.init(application="notifications-worker", project="storefront")
+rhizel.init(application="notifications-worker", project="storefront")
 instrument_celery()
 
 from celery import Celery  # noqa: E402
@@ -19,7 +19,7 @@ from . import services  # noqa: E402
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 from shared_config import celery_broker_options  # noqa: E402
 
-stacklens.instrument_module(services)
+rhizel.instrument_module(services)
 
 app = Celery("notifications")
 app.conf.update(**celery_broker_options(), worker_hijack_root_logger=False)
@@ -44,5 +44,5 @@ def rebuild_search_index(skus: list) -> dict:
 
 @app.task(name="notifications.nightly_digest")
 def nightly_digest(day: str) -> dict:
-    with stacklens.trace("build-digest"):
+    with rhizel.trace("build-digest"):
         return {"day": day, "sections": 3}

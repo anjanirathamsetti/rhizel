@@ -37,7 +37,7 @@ jobs:
               - '.github/workflows/ci.yml'
             app:
               - *shared
-              - 'stacklens/**'
+              - 'rhizel/**'
               - 'deploy/**'
             sdk-node:
               - *shared
@@ -64,7 +64,7 @@ jobs:
       - run: npm run build:packages
       - run: npm run lint
 
-  # Contract + shared + backend + frontend (the StackLens server)
+  # Contract + shared + backend + frontend (the Rhizel server)
   app:
     needs: changes
     if: needs.changes.outputs.app == 'true'
@@ -86,12 +86,12 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      - run: npm run build -w @stacklens/types
-      - run: npm run typecheck -w @stacklens/types -w @stacklens/shared -w @stacklens/backend -w stacklens/frontend
-      - run: npm test -w @stacklens/types -w @stacklens/shared -w @stacklens/backend --if-present
-      - run: npm run build -w stacklens/frontend
+      - run: npm run build -w @rhizel/types
+      - run: npm run typecheck -w @rhizel/types -w @rhizel/shared -w @rhizel/backend -w rhizel/frontend
+      - run: npm test -w @rhizel/types -w @rhizel/shared -w @rhizel/backend --if-present
+      - run: npm run build -w rhizel/frontend
 
-  # Node.js SDK (@stacklens/node-tracer) + its examples + the cross-language conformance check
+  # Node.js SDK (@rhizel/node-tracer) + its examples + the cross-language conformance check
   sdk-node:
     needs: changes
     if: needs.changes.outputs.sdk-node == 'true'
@@ -104,11 +104,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build:packages
-      - run: npm run typecheck -w @stacklens/node-tracer
-      - run: npm test -w @stacklens/node-tracer
+      - run: npm run typecheck -w @rhizel/node-tracer
+      - run: npm test -w @rhizel/node-tracer
       - run: npm run conformance:node
 
-  # Python SDK (stacklens-python-tracer): pytest on the oldest and newest supported Python + the conformance check
+  # Python SDK (rhizel-python-tracer): pytest on the oldest and newest supported Python + the conformance check
   sdk-python:
     needs: changes
     if: needs.changes.outputs.sdk-python == 'true'
@@ -147,6 +147,6 @@ jobs:
           context: .
           file: deploy/docker/Dockerfile
           push: false
-          tags: stacklens:ci
+          tags: rhizel:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max

@@ -7,11 +7,11 @@ import logging
 import os
 import sys
 
-import stacklens
-from stacklens.integrations.flask import instrument_flask
-from stacklens.integrations.sqlalchemy import instrument_sqlalchemy
+import rhizel
+from rhizel.integrations.flask import instrument_flask
+from rhizel.integrations.sqlalchemy import instrument_sqlalchemy
 
-stacklens.init(application="inventory-api", project="storefront")
+rhizel.init(application="inventory-api", project="storefront")
 instrument_sqlalchemy()
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -21,8 +21,8 @@ from . import repository, service  # noqa: E402
 from .models import init_db  # noqa: E402
 from .views import bp  # noqa: E402
 
-stacklens.instrument_module(repository)
-stacklens.instrument_module(service)
+rhizel.instrument_module(repository)
+rhizel.instrument_module(service)
 
 
 def create_app() -> Flask:

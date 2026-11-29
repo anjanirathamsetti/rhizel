@@ -3,7 +3,7 @@ import types
 
 import pytest
 
-import stacklens
+import rhizel
 from conftest import assert_valid_trace, configure, parent_of, span
 
 
@@ -35,11 +35,11 @@ class OrderController:
 
 
 for cls in (OrderRepository, OrderService, OrderController):
-    stacklens.instrument_class(cls)
+    rhizel.instrument_class(cls)
 
 
 def test_nested_calls_kinds_args_results(captured):
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         OrderController().create({"sku": "A-1"})
     t = captured.one()
     assert_valid_trace(t)
@@ -63,8 +63,8 @@ def test_classmethod_named_after_runtime_class(captured):
     class UserRepository(Base):
         pass
 
-    stacklens.instrument_class(Base)
-    with stacklens.trace("job"):
+    rhizel.instrument_class(Base)
+    with rhizel.trace("job"):
         UserRepository().find(3)
         OrderRepository.create()
     t = captured.one()
@@ -84,12 +84,12 @@ class PaymentService:
         raise PaymentError("card declined")
 
 
-stacklens.instrument_class(PaymentService)
+rhizel.instrument_class(PaymentService)
 
 
 def test_errors_with_python_traceback_and_status(captured):
     with pytest.raises(PaymentError):
-        with stacklens.trace("job"):
+        with rhizel.trace("job"):
             PaymentService().charge(42)
     t = captured.one()
     assert t["status"] == "error"
@@ -99,13 +99,13 @@ def test_errors_with_python_traceback_and_status(captured):
     assert err["name"] == "PaymentError" and err["message"] == "card declined" and err["status"] == 402
     assert err["stack"].startswith("Traceback (most recent call last):")
     assert 'raise PaymentError("card declined")' in err["stack"]
-    assert "stacklens/_instrument.py" not in err["stack"]  # tracer frames removed
+    assert "rhizel/_instrument.py" not in err["stack"]  # tracer frames removed
     assert span(t, "PaymentService.charge")["status"] == "error"
     assert t["spans"][0]["error"]["name"] == "PaymentError"
 
 
 def test_chained_exceptions_keep_both_tracebacks(captured):
-    @stacklens.traced
+    @rhizel.traced
     def load():
         try:
             {}["missing"]
@@ -113,32 +113,32 @@ def test_chained_exceptions_keep_both_tracebacks(captured):
             raise RuntimeError("config broken") from e
 
     with pytest.raises(RuntimeError):
-        with stacklens.trace("job"):
+        with rhizel.trace("job"):
             load()
     stack = span(captured.one(), "test_tracing.load")["error"]["stack"]
     assert "KeyError" in stack and "direct cause" in stack and "RuntimeError: config broken" in stack
 
 
 def test_traced_decorator_forms(captured):
-    @stacklens.traced
+    @rhizel.traced
     def plain(a, b=2):
         return a + b
 
-    @stacklens.traced(name="Billing.total", kind="service")
+    @rhizel.traced(name="Billing.total", kind="service")
     def total(items):
         return sum(items)
 
     class Mailer:
-        @stacklens.traced
+        @rhizel.traced
         def send(self, to):
             return f"sent:{to}"
 
-    @stacklens.traced
+    @rhizel.traced
     class InvoiceService:
         def render(self, n):
             return f"#{n}"
 
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         plain(1, b=5)
         total([1, 2])
         Mailer().send("a@b.c")
@@ -161,8 +161,8 @@ def test_instrument_module(captured):
     create_order.__module__ = mod.__name__
     mod.create_order = create_order
     mod.imported = len  # not defined here: left alone
-    stacklens.instrument_module(mod)
-    with stacklens.trace("job"):
+    rhizel.instrument_module(mod)
+    with rhizel.trace("job"):
         mod.create_order(1, [1, 2])
     s = span(captured.one(), "order_service.create_order")
     assert s["kind"] == "service" and s["result"] == {"user": 1, "n": 2}
@@ -176,26 +176,26 @@ def test_outside_a_trace_calls_pass_through(captured):
 
 def test_disabled_tracing_records_nothing():
     cap = configure(enabled=False)
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         OrderController().create({"sku": "x"})
     assert cap.flush() == []
 
 
 def test_capture_args_and_results_can_be_turned_off():
     cap = configure(capture_args=False, capture_results=False)
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         OrderController().create({"sku": "x"})
     s = span(cap.one(), "OrderService.place")
     assert "args" not in s and "result" not in s and s["status"] == "ok"
 
 
-def test_logs_from_stacklens_log_and_logging(captured):
+def test_logs_from_rhizel_log_and_logging(captured):
     logger = logging.getLogger("tests.audit")
     logger.setLevel(logging.INFO)
 
-    @stacklens.traced
+    @rhizel.traced
     def record(event):
-        stacklens.log("recorded", {"event": event})
+        rhizel.log("recorded", {"event": event})
         logger.info("user %s logged in", "ada", extra={"ip": "10.0.0.1"})
         logger.debug("not recorded: below the logger level")
         try:
@@ -203,7 +203,7 @@ def test_logs_from_stacklens_log_and_logging(captured):
         except ZeroDivisionError:
             logger.exception("division failed")
 
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         record("login")
     logs = span(captured.one(), "test_tracing.record")["logs"]
     assert [entry["message"] for entry in logs] == ["recorded", "user ada logged in", "division failed"]
@@ -219,29 +219,29 @@ def test_logging_basic_config_still_works_after_init(captured):
 
 def test_set_user_attributes_and_trace_id(captured):
     seen = {}
-    with stacklens.trace("job", attributes={"batch": 7}) as scope:
-        stacklens.set_user(42)
-        stacklens.set_attributes({"plan": "pro"}, region="eu")
-        seen["id"] = stacklens.current_trace_id()
+    with rhizel.trace("job", attributes={"batch": 7}) as scope:
+        rhizel.set_user(42)
+        rhizel.set_attributes({"plan": "pro"}, region="eu")
+        seen["id"] = rhizel.current_trace_id()
         seen["scope"] = scope.trace_id
-        seen["headers"] = stacklens.propagation_headers()
+        seen["headers"] = rhizel.propagation_headers()
     t = captured.one()
     assert t["userId"] == "42" and seen["id"] == t["id"] == seen["scope"]
     assert t["spans"][0]["attributes"] == {"batch": 7, "plan": "pro", "region": "eu"}
     assert seen["headers"]["traceparent"] == f"00-{t['id']}-{t['spans'][0]['id']}-01"
-    assert seen["headers"]["tracestate"] == "stacklens=test-app"
-    assert stacklens.propagation_headers() == {} and stacklens.current_trace_id() is None
+    assert seen["headers"]["tracestate"] == "rhizel=test-app"
+    assert rhizel.propagation_headers() == {} and rhizel.current_trace_id() is None
 
 
 def test_trace_as_decorator_function_call_and_nested(captured):
-    @stacklens.trace("nightly-report")
+    @rhizel.trace("nightly-report")
     def report(day):
-        with stacklens.trace("load-rows"):
+        with rhizel.trace("load-rows"):
             pass
         return day
 
     assert report("mon") == "mon"
-    assert stacklens.trace("cleanup", lambda x: x * 2, 21) == 42
+    assert rhizel.trace("cleanup", lambda x: x * 2, 21) == 42
     traces = {t["name"]: t for t in captured.flush()}
     assert set(traces) == {"nightly-report", "cleanup"}
     child = span(traces["nightly-report"], "load-rows")
@@ -250,14 +250,14 @@ def test_trace_as_decorator_function_call_and_nested(captured):
 
 def test_trace_links_to_incoming_headers(captured):
     tp = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
-    with stacklens.trace("consume", headers={"Traceparent": tp, "tracestate": "stacklens=orders-api"}):
+    with rhizel.trace("consume", headers={"Traceparent": tp, "tracestate": "rhizel=orders-api"}):
         pass
     assert captured.one()["parent"] == {"traceId": "0af7651916cd43dd8448eb211c80319c", "spanId": "b7ad6b7169203331", "service": "orders-api"}
 
 
 def test_sampling():
     cap = configure(sample_rate=0)
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         pass
     assert cap.flush() == []
 
@@ -273,8 +273,8 @@ def test_ignore_methods_and_include_exclude(captured):
         def _cache(self):
             return 3
 
-    stacklens.instrument_class(Repo, exclude=["health"])
-    with stacklens.trace("job"):
+    rhizel.instrument_class(Repo, exclude=["health"])
+    with rhizel.trace("job"):
         Repo().find()
         Repo().health()
         Repo()._cache()
@@ -283,12 +283,12 @@ def test_ignore_methods_and_include_exclude(captured):
 
 
 def test_generators_record_creation_without_consuming(captured):
-    @stacklens.traced
+    @rhizel.traced
     def rows():
         yield 1
         yield 2
 
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         assert list(rows()) == [1, 2]
     s = span(captured.one(), "test_tracing.rows")
     assert s["result"]["$t"] == "ref" and s["resultType"] == "generator"
@@ -299,6 +299,6 @@ def test_wrapped_functions_keep_metadata():
         """Doc."""
         return a
 
-    w = stacklens.wrap(documented, "Calc.documented")
+    w = rhizel.wrap(documented, "Calc.documented")
     assert w.__name__ == "documented" and w.__doc__ == "Doc." and w.__wrapped__ is documented
-    assert stacklens.unwrap(w) is documented
+    assert rhizel.unwrap(w) is documented

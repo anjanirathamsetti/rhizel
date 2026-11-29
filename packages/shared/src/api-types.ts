@@ -1,6 +1,6 @@
 /**
  * Types of the server's HTTP API (what the UI fetches). The trace format the SDK sends is
- * the shared contract in `@stacklens/types`, re-exported here so UI code has one import site.
+ * the shared contract in `@rhizel/types`, re-exported here so UI code has one import site.
  */
 export type {
   HttpExchange,
@@ -14,8 +14,8 @@ export type {
   SpanStatus,
   TraceParent,
   TraceRecord,
-} from '@stacklens/types';
-import type { SpanKind, SpanStatus, TraceParent } from '@stacklens/types';
+} from '@rhizel/types';
+import type { SpanKind, SpanStatus, TraceParent } from '@rhizel/types';
 
 export interface ErrorRef {
   spanName: string;
@@ -196,7 +196,7 @@ export interface Incident {
   updatedAt: number;
   resolvedAt?: number;
   correlationId?: string;
-  /** StackLens error group id parsed from correlation_id */
+  /** Rhizel error group id parsed from correlation_id */
   errorId?: string;
   url?: string;
   workNotes?: WorkNote[];
@@ -390,7 +390,7 @@ export interface AuthUser {
 export interface ApiKeyInfo {
   id: string;
   name: string;
-  /** first characters of the key, e.g. `slk_9f3a` */
+  /** first characters of the key, e.g. `rzl_9f3a` */
   prefix: string;
   scope: 'ingest';
   createdBy?: string;

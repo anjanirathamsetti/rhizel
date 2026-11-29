@@ -1,5 +1,5 @@
 {
-  "$comment": "Language-neutral behaviour every StackLens SDK must show. Each SDK ships a runner that implements these scenarios with its own instrumentation and prints {\"<scenario>\": TraceRecord, ...} as JSON; check.mjs validates the output. Span names are ClassName.method (or the closest idiom in the language, mapped to these names).",
+  "$comment": "Language-neutral behaviour every Rhizel SDK must show. Each SDK ships a runner that implements these scenarios with its own instrumentation and prints {\"<scenario>\": TraceRecord, ...} as JSON; check.mjs validates the output. Span names are ClassName.method (or the closest idiom in the language, mapped to these names).",
   "contractVersion": 1,
   "scenarios": [
     {
@@ -35,7 +35,7 @@
     },
     {
       "name": "logs",
-      "description": "A job calls AuditService.record(event), which attaches the log line \"recorded\" to the current call (stacklens.log or the language's logging hook).",
+      "description": "A job calls AuditService.record(event), which attaches the log line \"recorded\" to the current call (rhizel.log or the language's logging hook).",
       "expect": {
         "status": "ok",
         "spans": { "AuditService.record": { "log": "recorded" } }
@@ -43,7 +43,7 @@
     },
     {
       "name": "cross-service",
-      "description": "Two instrumented HTTP services. A job (the caller) sends GET /orders/1 with the language's standard HTTP client to a second, instrumented HTTP server (the callee), which responds 200 with JSON { \"id\": 1 }. The runner outputs the caller's trace under \"cross-service\" and the callee's trace under \"cross-service.child\". The outgoing call is one span of kind http with `outbound` set; the request carries a W3C traceparent header naming that span; the callee's trace records it as `parent` and returns its own trace id in the x-stacklens-trace-id response header.",
+      "description": "Two instrumented HTTP services. A job (the caller) sends GET /orders/1 with the language's standard HTTP client to a second, instrumented HTTP server (the callee), which responds 200 with JSON { \"id\": 1 }. The runner outputs the caller's trace under \"cross-service\" and the callee's trace under \"cross-service.child\". The outgoing call is one span of kind http with `outbound` set; the request carries a W3C traceparent header naming that span; the callee's trace records it as `parent` and returns its own trace id in the x-rhizel-trace-id response header.",
       "expect": {
         "status": "ok",
         "outbound": { "method": "GET", "statusCode": 200, "propagated": true, "childTraceId": true, "count": 1 },

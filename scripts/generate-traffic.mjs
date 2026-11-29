@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Sends realistic traffic to both example apps so the StackLens UI has data.
+ * Sends realistic traffic to both example apps so the Rhizel UI has data.
  *
  *   npm run traffic                 # continuous, ~2 requests/second
  *   npm run traffic -- 10           # continuous, ~10 requests/second
@@ -51,7 +51,7 @@ const normal = [
     () => ({ userId: pick([1, 2]), items: [{ sku: 'kb-01', price: 49.5, qty: 1 + Math.floor(Math.random() * 3) }] }),
   ],
   [1, 'GET', `${EXPRESS}/api/orders/2/fail`],
-  // cross-service: orders-api → billing-api (StackLens, linked call trees) + shipping-service (no StackLens)
+  // cross-service: orders-api → billing-api (Rhizel, linked call trees) + shipping-service (no Rhizel)
   [3, 'POST', `${EXPRESS}/api/checkout/1`, () => ({ items: [{ sku: 'kb-01', price: 49.5, qty: 1 + Math.floor(Math.random() * 3) }] })],
   [1, 'POST', `${EXPRESS}/api/checkout/2`],
   [1, 'POST', `${EXPRESS}/api/checkout/42`],

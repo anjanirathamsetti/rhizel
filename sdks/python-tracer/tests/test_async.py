@@ -5,7 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-import stacklens
+import rhizel
 from conftest import assert_valid_trace, parent_of, span, spans_by_name
 
 
@@ -40,12 +40,12 @@ class CatalogService:
         return await asyncio.to_thread(self.blocking, 21)
 
 
-stacklens.instrument_class(PriceClient)
-stacklens.instrument_class(CatalogService)
+rhizel.instrument_class(PriceClient)
+rhizel.instrument_class(CatalogService)
 
 
 async def test_gather_children_get_the_right_parent(captured):
-    async with stacklens.trace("quote"):
+    async with rhizel.trace("quote"):
         result = await CatalogService().quote(["a", "b", "c"])
     assert [r["sku"] for r in result] == ["a", "b", "c"]
     t = captured.one()
@@ -60,7 +60,7 @@ async def test_gather_children_get_the_right_parent(captured):
 
 
 async def test_create_task_and_to_thread_keep_context(captured):
-    async with stacklens.trace("job"):
+    async with rhizel.trace("job"):
         await CatalogService().background()
         assert await CatalogService().offload() == 42
     t = captured.one()
@@ -69,7 +69,7 @@ async def test_create_task_and_to_thread_keep_context(captured):
 
 
 async def test_errors_in_gathered_tasks(captured):
-    async with stacklens.trace("job"):
+    async with rhizel.trace("job"):
         out = await CatalogService().partial()
     assert isinstance(out[1], TimeoutError)
     t = captured.one()
@@ -80,7 +80,7 @@ async def test_errors_in_gathered_tasks(captured):
 
 async def test_concurrent_traces_do_not_mix(captured):
     async def one(i):
-        async with stacklens.trace(f"job-{i}"):
+        async with rhizel.trace(f"job-{i}"):
             await CatalogService().quote([f"s{i}"])
 
     await asyncio.gather(*(one(i) for i in range(5)))
@@ -95,7 +95,7 @@ async def test_fire_and_forget_task_inside_settle_window():
     from conftest import configure
 
     cap = configure(settle_ms=200)
-    async with stacklens.trace("job"):
+    async with rhizel.trace("job"):
         asyncio.create_task(CatalogService().quote(["late"]))
     await asyncio.sleep(0.05)
     t = cap.one()
@@ -104,7 +104,7 @@ async def test_fire_and_forget_task_inside_settle_window():
 
 def test_threads_with_copied_context(captured):
     svc = CatalogService()
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         with ThreadPoolExecutor(4) as pool:
             ctx = contextvars.copy_context()
             futures = [pool.submit(contextvars.copy_context().run, svc.blocking, i) for i in range(4)]
@@ -116,7 +116,7 @@ def test_threads_with_copied_context(captured):
 
 def test_threads_without_context_are_not_attributed(captured):
     svc = CatalogService()
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         th = threading.Thread(target=svc.blocking, args=(1,))
         th.start()
         th.join()
@@ -127,9 +127,9 @@ async def test_cancellation_is_recorded_and_reraised(captured):
     async def slow():
         await asyncio.sleep(1)
 
-    wrapped = stacklens.wrap(slow, "Jobs.slow")
+    wrapped = rhizel.wrap(slow, "Jobs.slow")
     with pytest.raises(asyncio.TimeoutError):
-        async with stacklens.trace("job"):
+        async with rhizel.trace("job"):
             await asyncio.wait_for(wrapped(), 0.01)
     s = span(captured.one(), "Jobs.slow")
     assert s["status"] == "error" and s["error"]["name"] == "CancelledError"

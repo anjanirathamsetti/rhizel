@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Start every Python example (catalog-api, inventory-api, notifications-worker, fake providers) and stop them
-together on Ctrl-C. Options and the StackLens endpoint come from the environment (STACKLENS_ENDPOINT, …).
+together on Ctrl-C. Options and the Rhizel endpoint come from the environment (RHIZEL_ENDPOINT, …).
 
     examples/python/.venv/bin/python examples/python/run_all.py
 """
@@ -34,7 +34,7 @@ def main() -> int:
     for name, cmd, cwd in services():
         print(f"starting {name}: {' '.join(os.path.basename(c) if i == 0 else c for i, c in enumerate(cmd))}", flush=True)
         procs.append((name, subprocess.Popen(cmd, cwd=cwd, env=env)))
-    print(f"catalog-api http://localhost:{CATALOG_PORT}  inventory-api http://localhost:{INVENTORY_PORT}  traces → {env.get('STACKLENS_ENDPOINT', 'http://localhost:4300/api/ingest')}", flush=True)
+    print(f"catalog-api http://localhost:{CATALOG_PORT}  inventory-api http://localhost:{INVENTORY_PORT}  traces → {env.get('RHIZEL_ENDPOINT', 'http://localhost:4300/api/ingest')}", flush=True)
 
     def stop(*_):
         for _, p in procs:

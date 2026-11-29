@@ -5,8 +5,8 @@ sqlalchemy = pytest.importorskip("sqlalchemy")
 from sqlalchemy import ForeignKey, String, create_engine, select, text  # noqa: E402
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, relationship  # noqa: E402
 
-import stacklens  # noqa: E402
-from stacklens.integrations.sqlalchemy import instrument_sqlalchemy  # noqa: E402
+import rhizel  # noqa: E402
+from rhizel.integrations.sqlalchemy import instrument_sqlalchemy  # noqa: E402
 from conftest import assert_valid_trace, span, spans_by_name  # noqa: E402
 
 
@@ -52,11 +52,11 @@ class CustomerRepository:
         return out
 
 
-stacklens.instrument_class(CustomerRepository)
+rhizel.instrument_class(CustomerRepository)
 
 
 def test_orm_queries_become_sql_spans(captured):
-    with Session(engine) as session, stacklens.trace("job"):
+    with Session(engine) as session, rhizel.trace("job"):
         c = CustomerRepository(session).by_email("c3@shop.test")
     assert c.id == 3
     t = captured.one()
@@ -72,7 +72,7 @@ def test_orm_queries_become_sql_spans(captured):
 
 
 def test_n_plus_one_collapses(captured):
-    with Session(engine) as session, stacklens.trace("job"):
+    with Session(engine) as session, rhizel.trace("job"):
         rows = CustomerRepository(session).all_with_orders_n_plus_one()
     assert len(rows) == 15
     t = captured.one()
@@ -84,7 +84,7 @@ def test_n_plus_one_collapses(captured):
 
 
 def test_sql_errors_and_dml_row_counts(captured):
-    with engine.begin() as conn, stacklens.trace("job"):
+    with engine.begin() as conn, rhizel.trace("job"):
         conn.execute(text("UPDATE orders SET total = total + 1 WHERE total = 5"))
         with pytest.raises(sqlalchemy.exc.OperationalError):
             conn.execute(text("SELECT * FROM no_such_table"))
@@ -108,12 +108,12 @@ async def test_asyncio_engine(captured):
     aengine = create_async_engine("sqlite+aiosqlite://")
     instrument_sqlalchemy(aengine)
 
-    @stacklens.traced
+    @rhizel.traced
     async def count_rows():
         async with aengine.connect() as conn:
             return (await conn.execute(text("SELECT 41 + 1 AS answer"))).scalar_one()
 
-    async with stacklens.trace("job"):
+    async with rhizel.trace("job"):
         assert await count_rows() == 42
     t = captured.one()
     q = span(t, "SQL.query")

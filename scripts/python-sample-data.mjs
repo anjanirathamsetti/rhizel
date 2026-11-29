@@ -9,7 +9,7 @@
  *   npm run sample:python -- --requests 1500
  *   npm run sample:python -- --endpoint http://localhost:4200/api/ingest   # the demo server
  *
- * The StackLens server itself is not started: run a throwaway one first (see examples/python/README.md).
+ * The Rhizel server itself is not started: run a throwaway one first (see examples/python/README.md).
  * Ports: Python 3011–3013, Node examples 3031–3033 (so the usual 3001–3003 can keep running).
  * Sending to the main server on :4300 needs --main (it usually holds real data).
  */
@@ -25,7 +25,7 @@ const opt = (name, fallback) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : fallback;
 };
-const endpoint = opt('endpoint', process.env.STACKLENS_ENDPOINT ?? 'http://localhost:4310/api/ingest');
+const endpoint = opt('endpoint', process.env.RHIZEL_ENDPOINT ?? 'http://localhost:4310/api/ingest');
 const requests = Number(opt('requests', 600));
 const rps = Number(opt('rps', 20));
 const python =
@@ -42,7 +42,7 @@ if (new URL(endpoint).port === '4300' && !args.includes('--main')) {
 const PORTS = { catalog: 3011, inventory: 3012, providers: 3013, express: 3031, nest: 3032, shipping: 3033 };
 const env = {
   ...process.env,
-  STACKLENS_ENDPOINT: endpoint,
+  RHIZEL_ENDPOINT: endpoint,
   BILLING_URL: `http://localhost:${PORTS.nest}`,
   SHIPPING_URL: `http://localhost:${PORTS.shipping}`,
   CATALOG_URL: `http://localhost:${PORTS.catalog}`,
@@ -102,7 +102,7 @@ async function main() {
     const health = await fetch(new URL('/api/health', endpoint));
     if (!health.ok) throw new Error(`HTTP ${health.status}`);
   } catch (e) {
-    console.error(`No StackLens server answering at ${endpoint} (${e.message}). Start one first (see examples/python/README.md).`);
+    console.error(`No Rhizel server answering at ${endpoint} (${e.message}). Start one first (see examples/python/README.md).`);
     process.exit(1);
   }
   for (const [name, port] of Object.entries(PORTS)) {

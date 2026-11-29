@@ -1,6 +1,6 @@
 /**
  * Public types of the SDK. The trace format itself (what is sent to the server) lives in
- * `@stacklens/types` and is re-exported here for convenience.
+ * `@rhizel/types` and is re-exported here for convenience.
  */
 export type {
   CollapsedCalls,
@@ -16,17 +16,17 @@ export type {
   SpanStatus,
   TraceParent,
   TraceRecord,
-} from '@stacklens/types';
-import type { SpanKind, TraceRecord } from '@stacklens/types';
+} from '@rhizel/types';
+import type { SpanKind, TraceRecord } from '@rhizel/types';
 
-export interface StackLensOptions {
-  /** Application name shown in the dashboard. Default: STACKLENS_APP / package name */
+export interface RhizelOptions {
+  /** Application name shown in the dashboard. Default: RHIZEL_APP / package name */
   application?: string;
   /** Alias of `application` */
   serviceName?: string;
-  /** Project / team the application belongs to. Default: STACKLENS_PROJECT or "default" */
+  /** Project / team the application belongs to. Default: RHIZEL_PROJECT or "default" */
   project?: string;
-  /** Deployment environment. Default: STACKLENS_ENV / NODE_ENV / "development" */
+  /** Deployment environment. Default: RHIZEL_ENV / NODE_ENV / "development" */
   environment?: string;
   /**
    * Resolve the end-user id for a request. Called when the response finishes (after auth ran).
@@ -36,11 +36,11 @@ export interface StackLensOptions {
   /** Collector URL. Default: http://localhost:4300/api/ingest */
   endpoint?: string;
   /**
-   * API key from the StackLens admin (Admin → API keys), sent as `Authorization: Bearer …`.
-   * Required when the server is set to reject traces without a key. Default: STACKLENS_API_KEY
+   * API key from the Rhizel admin (Admin → API keys), sent as `Authorization: Bearer …`.
+   * Required when the server is set to reject traces without a key. Default: RHIZEL_API_KEY
    */
   apiKey?: string;
-  /** Disable all tracing (wrappers become pass-through). Default: true unless STACKLENS_ENABLED=false */
+  /** Disable all tracing (wrappers become pass-through). Default: true unless RHIZEL_ENABLED=false */
   enabled?: boolean;
   /** 0..1 – fraction of requests to trace. Default 1 */
   sampleRate?: number;
@@ -84,7 +84,7 @@ export interface StackLensOptions {
    */
   captureOutbound?: boolean;
   /**
-   * Send a W3C `traceparent` header (and `tracestate: stacklens=<application>`) with outgoing HTTP calls,
+   * Send a W3C `traceparent` header (and `tracestate: rhizel=<application>`) with outgoing HTTP calls,
    * so an instrumented callee links its trace to the calling span. Default true
    */
   propagate?: boolean;

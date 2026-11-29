@@ -9,7 +9,7 @@ paths:
 # Contract and SDK rules
 
 - The contract is additive within a major version: new fields are optional; never rename, retype or remove one.
-- Change `packages/contract/src/index.ts` and `schema/trace.schema.json` together (`npm test -w @stacklens/types` checks they match). Rebuild with `npm run build -w @stacklens/types` before typechecking dependants.
+- Change `packages/contract/src/index.ts` and `schema/trace.schema.json` together (`npm test -w @rhizel/types` checks they match). Rebuild with `npm run build -w @rhizel/types` before typechecking dependants.
 - Behaviour every SDK must share belongs in `sdks/conformance/scenarios.json`; update the Node runner and run `npm run conformance:node`.
 - SDKs must never throw into, slow down noticeably, or block the instrumented app. Capture is bounded (depth, length, bytes); export is batched and backgrounded; failures are swallowed (logged only with `debug`).
 - Redact secrets by key before anything leaves the process.

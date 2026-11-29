@@ -1,4 +1,4 @@
-// Endpoints that generate big call trees for trying out StackLens (loops, recursion, fan-out).
+// Endpoints that generate big call trees for trying out Rhizel (loops, recursion, fan-out).
 // Use the exports object (not destructured) so calls go through the instrumented methods
 const catalogSyncModule = require('./catalog-sync.service');
 const feedModule = require('./feed.service');

@@ -1,13 +1,13 @@
 import pytest
 
-import stacklens
+import rhizel
 from conftest import assert_valid_trace, span
 
 flask = pytest.importorskip("flask")
 from flask import Blueprint, Flask, abort, g, jsonify, request  # noqa: E402
 from flask.views import MethodView  # noqa: E402
 
-from stacklens.integrations.flask import instrument_flask  # noqa: E402
+from rhizel.integrations.flask import instrument_flask  # noqa: E402
 
 
 class StockService:
@@ -17,7 +17,7 @@ class StockService:
         return {"sku": sku, "reserved": qty}
 
 
-stacklens.instrument_class(StockService)
+rhizel.instrument_class(StockService)
 
 
 def make_app():
@@ -74,7 +74,7 @@ def test_request_trace_with_blueprint_view(captured, client):
     assert r.status_code == 200
     t = captured.one()
     assert_valid_trace(t)
-    assert r.headers["x-stacklens-trace-id"] == t["id"]
+    assert r.headers["x-rhizel-trace-id"] == t["id"]
     assert t["name"] == "POST /stock/<sku>/reserve" and t["http"]["route"] == "/stock/<sku>/reserve"
     assert t["http"]["request"]["body"] == {"qty": 2} and t["http"]["request"]["params"] == {"sku": "kb-01"}
     assert t["http"]["request"]["headers"]["authorization"] == "[REDACTED]"

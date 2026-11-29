@@ -1,1 +1,1 @@
-"""catalog-api: product catalog and checkout quotes (FastAPI + SQLAlchemy), traced with StackLens."""
+"""catalog-api: product catalog and checkout quotes (FastAPI + SQLAlchemy), traced with Rhizel."""

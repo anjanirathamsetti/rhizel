@@ -1,8 +1,8 @@
 {
-  "name": "@stacklens/shared",
+  "name": "@rhizel/shared",
   "version": "0.1.0",
   "private": true,
-  "description": "Pure TypeScript shared by the StackLens frontend and backend: API types, span-tree maths, SQL and type formatters.",
+  "description": "Pure TypeScript shared by the Rhizel frontend and backend: API types, span-tree maths, SQL and type formatters.",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -13,7 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@stacklens/types": "*"
+    "@rhizel/types": "*"
   },
   "devDependencies": {
     "typescript": "^5.9.0",

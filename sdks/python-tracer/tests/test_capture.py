@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from stacklens._capture import Limits, approx_size, capture
-from stacklens._options import DEFAULT_REDACT_KEYS, cached_matcher
+from rhizel._capture import Limits, approx_size, capture
+from rhizel._options import DEFAULT_REDACT_KEYS, cached_matcher
 
 
 def limits(**kw: Any) -> Limits:

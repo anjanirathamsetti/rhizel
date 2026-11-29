@@ -1,7 +1,7 @@
-// A third-party-style shipping API with NO StackLens: no SDK, no traceparent handling, no
-// x-stacklens-trace-id header. Callers that run StackLens still record every request they send it
+// A third-party-style shipping API with NO Rhizel: no SDK, no traceparent handling, no
+// x-rhizel-trace-id header. Callers that run Rhizel still record every request they send it
 // (method, URL, headers, body) and every response (status, headers, body), but there is no call
-// graph for what happens in here – the StackLens UI says "Call graph not available".
+// graph for what happens in here – the Rhizel UI says "Call graph not available".
 const http = require('http');
 const { URL } = require('url');
 
@@ -43,7 +43,7 @@ const server = http.createServer((req, res) => {
     const label = /^\/labels\/([\w-]+)$/.exec(url.pathname);
     if (req.method === 'GET' && label) {
       res.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
-      const lines = [`LABEL ${label[1]}`, 'FROM: StackLens Demo Store', 'TO: Ada Lovelace, 12 Example St', 'CARRIER: ParcelCo', 'END'];
+      const lines = [`LABEL ${label[1]}`, 'FROM: Rhizel Demo Store', 'TO: Ada Lovelace, 12 Example St', 'CARRIER: ParcelCo', 'END'];
       let i = 0;
       const tick = setInterval(() => {
         res.write(lines[i++] + '\n');
@@ -59,4 +59,4 @@ const server = http.createServer((req, res) => {
 });
 
 const port = process.env.PORT || 3003;
-server.listen(port, () => console.log(`shipping-service (no StackLens) on http://localhost:${port}`));
+server.listen(port, () => console.log(`shipping-service (no Rhizel) on http://localhost:${port}`));

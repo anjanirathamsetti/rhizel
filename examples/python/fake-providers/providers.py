@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Fake third-party APIs for the examples (email, FX rates, fraud scoring, supplier orders). Standard library
-only and deliberately NOT instrumented: StackLens shows calls to it as "call graph not available".
+only and deliberately NOT instrumented: Rhizel shows calls to it as "call graph not available".
 
     python3 examples/python/fake-providers/providers.py        (port 3013)
 """
