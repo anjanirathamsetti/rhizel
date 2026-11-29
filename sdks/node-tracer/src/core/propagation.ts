@@ -15,8 +15,6 @@ const ZERO = /^0+$/;
 
 /** Name of our entry in the `tracestate` header. */
 export const TRACESTATE_KEY = 'rhizel';
-/** Key used before the rename; still read so older callers show up as the caller. */
-const LEGACY_TRACESTATE_KEY = 'stacklens';
 
 /** `00-<trace id>-<span id>-01`. Ids that aren't already W3C-shaped are hashed into shape. */
 export function formatTraceparent(traceId: string, spanId: string): string {
@@ -49,8 +47,7 @@ export function parseTracestate(header: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   for (const member of value.split(',')) {
     const eq = member.indexOf('=');
-    if (eq > 0 && [TRACESTATE_KEY, LEGACY_TRACESTATE_KEY].includes(member.slice(0, eq).trim()))
-      return member.slice(eq + 1).trim() || undefined;
+    if (eq > 0 && member.slice(0, eq).trim() === TRACESTATE_KEY) return member.slice(eq + 1).trim() || undefined;
   }
   return undefined;
 }

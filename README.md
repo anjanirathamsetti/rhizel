@@ -8,10 +8,10 @@
 # Rhizel
 
 **See every function call inside every request.**<br>
-<sub>Formerly StackLens. Pronounced “RYE-zel”, from *rhizome*: a root network where everything connects.</sub><br>
+<sub>Pronounced “RYE-zel”, from *rhizome*: a root network where everything connects.</sub><br>
 Call-tree tracing for Node.js and Python backends: arguments, return values, SQL, errors and logs, function by function, across services.
 
-[![CI](https://github.com/anjanirathamsetti/stacklens/actions/workflows/ci.yml/badge.svg)](https://github.com/anjanirathamsetti/stacklens/actions/workflows/ci.yml)
+[![CI](https://github.com/anjanirathamsetti/rhizel/actions/workflows/ci.yml/badge.svg)](https://github.com/anjanirathamsetti/rhizel/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f2328.svg)](LICENSE)
 ![Node 22.12+](https://img.shields.io/badge/node-22.12%2B-1f2328.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-1f2328.svg)
@@ -23,7 +23,7 @@ Call-tree tracing for Node.js and Python backends: arguments, return values, SQL
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/trace-detail-dark.png">
-  <img src="docs/images/trace-detail-light.png" alt="A checkout request in Rhizel: the call tree shows the orders API's controller, services and repositories, an outgoing call to billing-api expanded into its own call tree, and the inspector with the arguments and return value of the selected call." width="100%">
+  <img src="docs/images/trace-detail-light.png" alt="A checkout request in Rhizel: the call tree shows the orders API's controller, services and repositories, outgoing calls to cart-api, shipping-api and orders-api, with orders-api expanded into its own call tree." width="100%">
 </picture>
 
 </div>
@@ -112,7 +112,7 @@ Project, application, environment, user and a CloudWatch-style time picker. All 
 **1. Run the server**
 
 ```bash
-git clone https://github.com/anjanirathamsetti/stacklens.git
+git clone https://github.com/anjanirathamsetti/rhizel.git
 cd rhizel
 npm install
 npm run dev                      # http://localhost:4300 (embedded database, hot reload)

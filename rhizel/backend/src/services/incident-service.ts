@@ -14,7 +14,7 @@ import { env } from '../env';
 import { getLocalIncident, listLocalIncidents, nextIncidentNumber, saveLocalIncident } from '../repositories/incident-repository';
 import type { Incident, IncidentRef, IncidentSource, WorkNote } from '@rhizel/shared/api-types';
 
-const PREFIX = 'stacklens:';
+const PREFIX = 'rhizel:';
 
 const STATES: Record<number, string> = { 1: 'New', 2: 'In Progress', 3: 'On Hold', 6: 'Resolved', 7: 'Closed', 8: 'Canceled' };
 const PRIORITIES: Record<number, string> = { 1: '1 - Critical', 2: '2 - High', 3: '3 - Moderate', 4: '4 - Low', 5: '5 - Planning' };

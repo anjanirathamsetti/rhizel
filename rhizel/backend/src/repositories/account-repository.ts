@@ -267,8 +267,7 @@ const lastUsedWrites = new Map<string, number>();
 
 /** True for an unrevoked key. Records "last used" at most once a minute per key. */
 export async function verifyApiKey(key: string): Promise<boolean> {
-  // rzl_ keys since the rename; slk_ keys issued before it keep working
-  if (!key.startsWith('rzl_') && !key.startsWith('slk_')) return false;
+  if (!key.startsWith('rzl_')) return false;
   const db = await getDb();
   const hash = sha256(key);
   const [r] = await db.query<{ id: string }>('select id from api_keys where key_hash = $1 and revoked_at is null', [hash]);

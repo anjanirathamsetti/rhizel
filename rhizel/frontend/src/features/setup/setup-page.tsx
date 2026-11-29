@@ -130,7 +130,7 @@ function SetupGuide() {
 
   // the key line stays commented out: the server rejects any key it doesn't know, even when none is required
   const envFile = `# where your app sends traces\nRHIZEL_ENDPOINT=${origin}/api/ingest\n\n# only if this server requires an API key\n# RHIZEL_API_KEY=slk_your_key`;
-  const readme = `https://github.com/anjanirathamsetti/stacklens/blob/main/sdks/${language.id}-tracer/README.md`;
+  const readme = `https://github.com/anjanirathamsetti/rhizel/blob/main/sdks/${language.id}-tracer/README.md`;
 
   return (
     <div className="flex-1 overflow-y-auto scroll-smooth">

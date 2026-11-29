@@ -84,7 +84,7 @@ Because handlers only use web-standard `Request`/`Response`, the same backend ca
 | `error_events` | One row per error origin, denormalized for fast error groups and incident tracking. |
 | `incidents` | Demo-mode incidents (real ServiceNow incidents stay in ServiceNow). |
 | `user_settings` | Per-browser preferences (profile, thresholds, UI state), keyed by an anonymous cookie. |
-| `stacklens_migrations`, `stacklens_meta` | Applied schema migrations; one-shot jobs. |
+| `rhizel_migrations`, `rhizel_meta` | Applied schema migrations; one-shot jobs. |
 
 - **Queries:** filtering, sorting, paging, metrics (percentiles, time buckets), error groups and facets run as SQL. Hotspots aggregate the most recent 2,000 call trees in range.
 - **Retention:** a background job runs every minute; with several replicas, only one runs it at a time (advisory lock).
@@ -92,4 +92,4 @@ Because handlers only use web-standard `Request`/`Response`, the same backend ca
   - Summaries older than `RHIZEL_RETENTION_DAYS`, or beyond `RHIZEL_MAX_SUMMARIES`, are deleted.
 - **Migrations:** versioned and forward-only, applied on startup under an advisory lock. Data from older JSON-file versions is imported once.
 
-**Live updates:** ingest sends `NOTIFY stacklens_traces`. Each replica's `GET /api/stream` (server-sent events) `LISTEN`s and tells its browsers. Pages refetch at most every 3 seconds, rendered as low-priority React transitions.
+**Live updates:** ingest sends `NOTIFY rhizel_traces`. Each replica's `GET /api/stream` (server-sent events) `LISTEN`s and tells its browsers. Pages refetch at most every 3 seconds, rendered as low-priority React transitions.

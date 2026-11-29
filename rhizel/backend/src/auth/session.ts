@@ -6,9 +6,7 @@ import { createSession, deleteSession, userForSession } from '../repositories/ac
 import { deleteResponseCookie, perRequest, requestCookie, requestHeader, setResponseCookie } from '../http/request-context';
 
 export const SESSION_COOKIE = 'rhizel_session';
-/** Pre-rename cookie, still accepted so signed-in users aren't logged out by the upgrade. */
-export const LEGACY_SESSION_COOKIE = 'stacklens_session';
-const sessionToken = () => requestCookie(SESSION_COOKIE) ?? requestCookie(LEGACY_SESSION_COOKIE);
+const sessionToken = () => requestCookie(SESSION_COOKIE);
 
 const RANK: Record<Role, number> = { viewer: 0, member: 1, admin: 2 };
 export const hasRole = (user: Pick<AuthUser, 'role'>, min: Role) => RANK[user.role] >= RANK[min];
@@ -55,7 +53,6 @@ export async function endSession(): Promise<void> {
   const token = sessionToken();
   if (token) await deleteSession(token);
   deleteResponseCookie(SESSION_COOKIE);
-  if (requestCookie(LEGACY_SESSION_COOKIE)) deleteResponseCookie(LEGACY_SESSION_COOKIE);
 }
 
 export async function currentToken(): Promise<string | undefined> {

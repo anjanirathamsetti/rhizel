@@ -1,5 +1,4 @@
 import 'server-only';
-import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
@@ -8,25 +7,8 @@ import path from 'node:path';
  * instead of touching `process.env`, so the full set of knobs is documented in one place.
  */
 
-/**
- * `RHIZEL_*` variables, falling back to the pre-rename `STACKLENS_*` spelling so existing deployments
- * keep their configuration.
- */
-function raw(name: string): string | undefined {
-  const v = process.env[name];
-  if (v !== undefined && v !== '') return v;
-  return name.startsWith('RHIZEL_') ? process.env[`STACKLENS_${name.slice('RHIZEL_'.length)}`] : undefined;
-}
-
-/** `~/.rhizel/data`, or the pre-rename `~/.stacklens/data` when only that one exists. */
-function defaultDataDir(): string {
-  const current = path.join(os.homedir(), '.rhizel', 'data');
-  const legacy = path.join(os.homedir(), '.stacklens', 'data');
-  return !fs.existsSync(current) && fs.existsSync(legacy) ? legacy : current;
-}
-
 function int(name: string, fallback: number, min = 1): number {
-  const value = raw(name);
+  const value = process.env[name];
   if (value === undefined || value === '') return fallback;
   const n = Number(value);
   if (!Number.isInteger(n) || n < min) {
@@ -37,13 +19,13 @@ function int(name: string, fallback: number, min = 1): number {
 }
 
 function str(name: string): string | undefined {
-  const v = raw(name)?.trim();
+  const v = process.env[name]?.trim();
   return v ? v : undefined;
 }
 
 export const env = {
   /** Embedded database location (when DATABASE_URL is unset) and legacy JSON import source. Outside the project so dev reloads aren't triggered. */
-  dataDir: str('RHIZEL_DATA_DIR') ?? defaultDataDir(),
+  dataDir: str('RHIZEL_DATA_DIR') ?? path.join(os.homedir(), '.rhizel', 'data'),
   /** Healthy call trees kept in memory. */
   maxTraces: int('RHIZEL_MAX_TRACES', 3000),
   /** Extra budget for call trees that contain errors. */

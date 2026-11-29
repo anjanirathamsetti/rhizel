@@ -14,7 +14,7 @@ from typing import Any, Dict, Mapping, Optional, Tuple
 from urllib.parse import parse_qsl, quote, urlsplit, urlunsplit
 
 from .._context import TraceContext, current
-from .._propagation import LEGACY_TRACE_ID_HEADER, TRACE_ID_HEADER, format_traceparent, format_tracestate
+from .._propagation import TRACE_ID_HEADER, format_traceparent, format_tracestate
 from .._tracer import CallHandle, SpanInit, tracer
 
 #: Bodies beyond this many bytes are not kept (the serializer trims further to ``max_string_length``).
@@ -222,7 +222,7 @@ def finish(call: Optional[Outgoing], request: Dict[str, Any], status: Optional[i
         ob = span["outbound"]
         if status is not None:
             ob["statusCode"] = status
-        child = (headers or {}).get(TRACE_ID_HEADER) or (headers or {}).get(LEGACY_TRACE_ID_HEADER)
+        child = (headers or {}).get(TRACE_ID_HEADER)
         if isinstance(child, str) and child:
             ob["childTraceId"] = child.split(",")[0].strip()
         tracer.capture_args(trace, span, [request])

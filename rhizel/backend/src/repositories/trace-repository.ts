@@ -17,7 +17,7 @@ import { getDb, type Db } from '../db/client';
 import { errorIdOf, errorStatus, summarize } from '../domain/trace-summary';
 
 /** Channel used to tell every server replica that new traces arrived. */
-export const TRACES_CHANNEL = 'stacklens_traces';
+export const TRACES_CHANNEL = 'rhizel_traces';
 
 export interface TraceQuery {
   search?: string;

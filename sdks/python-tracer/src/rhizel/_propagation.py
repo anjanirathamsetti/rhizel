@@ -18,10 +18,6 @@ _TS_BAD = re.compile(r"[^\x20-\x7e]|[,=]")
 TRACESTATE_KEY = "rhizel"
 #: Response header an instrumented callee sets to its own trace id.
 TRACE_ID_HEADER = "x-rhizel-trace-id"
-#: Sent by callees on pre-rename SDKs; still read when linking a child trace.
-LEGACY_TRACE_ID_HEADER = "x-stacklens-trace-id"
-#: Pre-rename tracestate key, still accepted from older callers.
-LEGACY_TRACESTATE_KEY = "stacklens"
 
 
 def _to_hex(id_: str, width: int) -> str:
@@ -76,7 +72,7 @@ def parse_tracestate(header: Any) -> Optional[str]:
         return None
     for member in value.split(","):
         k, eq, v = member.partition("=")
-        if eq and k.strip() in (TRACESTATE_KEY, LEGACY_TRACESTATE_KEY):
+        if eq and k.strip() == TRACESTATE_KEY:
             return v.strip() or None
     return None
 

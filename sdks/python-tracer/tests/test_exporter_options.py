@@ -132,17 +132,6 @@ def test_settle_window_delays_export_and_flush_overrides_it():
 # ---------------------------------------------------------------------------- options
 
 
-def test_legacy_stacklens_env_vars():
-    o = resolve_options({}, env={"STACKLENS_APP": "old", "STACKLENS_API_KEY": "slk_old", "RHIZEL_PROJECT": "new", "STACKLENS_PROJECT": "ignored"})
-    assert (o.application, o.api_key, o.project) == ("old", "slk_old", "new")
-
-
-def test_legacy_tracestate_key():
-    from rhizel._propagation import parse_tracestate
-
-    assert parse_tracestate("stacklens=legacy-caller") == "legacy-caller"
-
-
 def test_env_vars_and_defaults():
     o = resolve_options(
         {},

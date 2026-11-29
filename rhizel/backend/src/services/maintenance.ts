@@ -78,7 +78,7 @@ export async function applyRetention(db: Db): Promise<void> {
  * then rename the files to `*.imported.json`.
  */
 export async function importLegacyJson(db: Db): Promise<void> {
-  const [done] = await db.query('select 1 from stacklens_meta where key = $1', ['legacy_json_import']);
+  const [done] = await db.query('select 1 from rhizel_meta where key = $1', ['legacy_json_import']);
   if (done) return;
   const file = (name: string) => path.join(env.dataDir, name);
   const read = <T>(name: string): T | undefined => {
@@ -88,7 +88,7 @@ export async function importLegacyJson(db: Db): Promise<void> {
       return undefined;
     }
   };
-  // Runs once (guarded by stacklens_meta). Live ingest may already be writing; inserts are idempotent on id.
+  // Runs once (guarded by rhizel_meta). Live ingest may already be writing; inserts are idempotent on id.
   const summaries = read<TraceSummary[]>('summaries.json');
   const traces = read<TraceRecord[]>('traces.json');
   const incidents = read<{ incidents: Incident[] }>('incidents.json')?.incidents;
@@ -111,7 +111,7 @@ export async function importLegacyJson(db: Db): Promise<void> {
       `[rhizel] imported ${records.length} traces and ${incidents?.length ?? 0} incidents from JSON in ${Date.now() - started}ms`,
     );
   }
-  await db.query(`insert into stacklens_meta (key, value) values ($1, $2) on conflict (key) do nothing`, [
+  await db.query(`insert into rhizel_meta (key, value) values ($1, $2) on conflict (key) do nothing`, [
     'legacy_json_import',
     JSON.stringify({ at: new Date().toISOString() }),
   ]);

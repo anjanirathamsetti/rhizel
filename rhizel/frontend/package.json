@@ -5,12 +5,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anjanirathamsetti/stacklens.git",
+    "url": "git+https://github.com/anjanirathamsetti/rhizel.git",
     "directory": "rhizel/frontend"
   },
-  "homepage": "https://github.com/anjanirathamsetti/stacklens/tree/main/rhizel/frontend#readme",
+  "homepage": "https://github.com/anjanirathamsetti/rhizel/tree/main/rhizel/frontend#readme",
   "bugs": {
-    "url": "https://github.com/anjanirathamsetti/stacklens/issues"
+    "url": "https://github.com/anjanirathamsetti/rhizel/issues"
   },
   "keywords": [
     "tracing",

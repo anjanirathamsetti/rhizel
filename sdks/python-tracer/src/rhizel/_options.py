@@ -210,12 +210,10 @@ def resolve_options(given: Mapping[str, Any], env: Optional[Mapping[str, str]] =
     def pick(name: str, *env_names: str, conv: Callable[[Optional[str]], Any] = lambda v: v or None) -> Any:
         if o.get(name) is not None:
             return o[name]
-        # RHIZEL_* first, then the pre-rename STACKLENS_* spelling so existing deployments keep working
         for e in env_names:
-            for candidate in (e, "STACKLENS_" + e[len("RHIZEL_"):]) if e.startswith("RHIZEL_") else (e,):
-                v = conv(env.get(candidate))
-                if v is not None:
-                    return v
+            v = conv(env.get(e))
+            if v is not None:
+                return v
         return None
 
     resolved: Dict[str, Any] = {k: v for k, v in o.items() if v is not None}

@@ -6,7 +6,7 @@ import { NextResponse, type NextRequest } from 'next/server';
  * is validated against the database by the (app) layout and by `withAuth` in every API route.
  */
 
-const SESSION_COOKIES = ['rhizel_session', 'stacklens_session']; // second one: pre-rename cookie
+const SESSION_COOKIE = 'rhizel_session';
 
 /** Reachable without signing in. */
 const PUBLIC_PAGES = ['/login', '/welcome'];
@@ -15,7 +15,7 @@ const PUBLIC_API = ['/api/auth/login', '/api/auth/setup', '/api/auth/me', '/api/
 export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (PUBLIC_PAGES.includes(pathname) || PUBLIC_API.includes(pathname)) return NextResponse.next();
-  if (SESSION_COOKIES.some((c) => req.cookies.has(c))) return NextResponse.next();
+  if (req.cookies.has(SESSION_COOKIE)) return NextResponse.next();
 
   if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'sign in required' }, { status: 401 });
   const login = new URL('/login', req.url);

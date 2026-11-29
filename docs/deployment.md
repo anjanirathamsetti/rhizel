@@ -12,21 +12,6 @@ npm start                                    # http://localhost:4300
 node rhizel/frontend/bin/rhizel.mjs --port 8080 --data-dir ./data
 ```
 
-## Upgrading from StackLens
-
-Rhizel was called StackLens before. Existing setups keep working without changes:
-
-| Before | Now | Old name still accepted? |
-|---|---|---|
-| `STACKLENS_*` environment variables | `RHIZEL_*` | Yes, used when the `RHIZEL_*` variable isn't set (server and both SDKs) |
-| `~/.stacklens/data` | `~/.rhizel/data` | Yes, used when `~/.rhizel/data` doesn't exist |
-| `stacklens_session` cookie | `rhizel_session` | Yes, replaced at the next sign-in or sign-out |
-| `slk_…` API keys | `rzl_…` for new keys | Yes |
-| `x-stacklens-key`, `x-stacklens-trace-id`, `tracestate: stacklens=` | `x-rhizel-…`, `tracestate: rhizel=` | Yes, read from older SDKs |
-| `@stacklens/node-tracer`, `stacklens-python-tracer` (`import stacklens`) | `@rhizel/node-tracer`, `rhizel-python-tracer` (`import rhizel`) | No (rename the dependency and imports) |
-
-Internal database table names (`stacklens_meta`, `stacklens_migrations`) and the `stacklens_traces` notify channel keep their names, so existing databases need no migration.
-
 ## Docker
 
 ```bash

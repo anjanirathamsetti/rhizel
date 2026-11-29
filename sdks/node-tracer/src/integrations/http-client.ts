@@ -24,8 +24,6 @@ import type { SpanRecord } from '../types';
 
 /** Response header an instrumented callee sets to its own trace id (see the Express middleware). */
 export const TRACE_ID_HEADER = 'x-rhizel-trace-id';
-/** Header sent by callees on pre-rename SDKs. */
-const LEGACY_TRACE_ID_HEADER = 'x-stacklens-trace-id';
 /** Bodies beyond this many bytes are not kept (the serializer trims further to `maxStringLength`). */
 const MAX_BODY_BYTES = 64 * 1024;
 const TEXTUAL = /json|text|xml|x-www-form-urlencoded|graphql|javascript/i;
@@ -144,7 +142,7 @@ function finish(call: Outgoing, out: Outcome): void {
   const { ctx, handle } = call;
   const trace = ctx.trace;
   if (!handle || handle.mode === 'dropped' || trace.finished) return;
-  const childTraceId = headerValue(out.headers?.[TRACE_ID_HEADER] ?? out.headers?.[LEGACY_TRACE_ID_HEADER]);
+  const childTraceId = headerValue(out.headers?.[TRACE_ID_HEADER]);
   if (handle.mode === 'collapsed') {
     const failed = out.error ?? (out.statusCode !== undefined && out.statusCode >= 500 ? httpError(call, out.statusCode) : undefined);
     tracer.endCollapsed(trace, handle, [out.request], true, failed);

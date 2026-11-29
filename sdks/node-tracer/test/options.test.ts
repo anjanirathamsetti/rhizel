@@ -10,14 +10,6 @@ describe('resolveOptions', () => {
     expect(o).toMatchObject({ application: 'svc', project: 'p', enabled: false, endpoint: 'http://x/api/ingest' });
   });
 
-  it('falls back to the pre-rename STACKLENS_* variables', () => {
-    const o = resolveOptions(
-      {},
-      { STACKLENS_APP: 'old', STACKLENS_API_KEY: 'slk_old', RHIZEL_PROJECT: 'new', STACKLENS_PROJECT: 'ignored' },
-    );
-    expect(o).toMatchObject({ application: 'old', apiKey: 'slk_old', project: 'new' });
-  });
-
   it('prefers explicit options over env', () => {
     expect(resolveOptions({ application: 'explicit' }, { RHIZEL_APP: 'env' }).application).toBe('explicit');
     expect(resolveOptions({ serviceName: 'alias' }, {}).application).toBe('alias');

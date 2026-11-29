@@ -142,7 +142,6 @@ describe('W3C trace context', () => {
     expect(formatTracestate('orders api, v2=x')).toBe('rhizel=orders api_ v2_x');
     expect(parseTracestate('congo=t61rcWkgMzE,rhizel=orders-api')).toBe('orders-api');
     expect(parseTracestate(['a=1', 'rhizel=x'])).toBe('x');
-    expect(parseTracestate('stacklens=legacy-caller')).toBe('legacy-caller'); // pre-rename key
     expect(parseTracestate('congo=1')).toBeUndefined();
   });
 

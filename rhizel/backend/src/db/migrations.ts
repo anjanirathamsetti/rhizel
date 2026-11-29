@@ -219,22 +219,33 @@ export const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       create index if not exists traces_outbound_idx on traces (start_time desc) where outbound_count > 0;
     `,
   },
+  {
+    id: 6,
+    name: 'rename stacklens_meta to rhizel_meta',
+    sql: `alter table if exists stacklens_meta rename to rhizel_meta;`,
+  },
 ];
 
 const LOCK_ID = 7_041_912; // arbitrary, stable
 
 export async function migrate(db: Db): Promise<void> {
-  await db.exec(
-    `create table if not exists stacklens_migrations (id integer primary key, name text not null, applied_at timestamptz not null default now())`,
-  );
   await db.query('select pg_advisory_lock($1)', [LOCK_ID]);
   try {
-    const applied = new Set((await db.query<{ id: number }>('select id from stacklens_migrations')).map((r) => r.id));
+    // databases created before the rename keep their migration history under the old table name
+    await db.exec(`do $$ begin
+      if to_regclass('stacklens_migrations') is not null and to_regclass('rhizel_migrations') is null then
+        alter table stacklens_migrations rename to rhizel_migrations;
+      end if;
+    end $$`);
+    await db.exec(
+      `create table if not exists rhizel_migrations (id integer primary key, name text not null, applied_at timestamptz not null default now())`,
+    );
+    const applied = new Set((await db.query<{ id: number }>('select id from rhizel_migrations')).map((r) => r.id));
     for (const m of MIGRATIONS) {
       if (applied.has(m.id)) continue;
       await db.transaction(async (tx) => {
         await tx.exec(m.sql);
-        await tx.query('insert into stacklens_migrations (id, name) values ($1, $2)', [m.id, m.name]);
+        await tx.query('insert into rhizel_migrations (id, name) values ($1, $2)', [m.id, m.name]);
       });
       console.log(`[rhizel] applied migration ${m.id}: ${m.name}`);
     }

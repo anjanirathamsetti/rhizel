@@ -4,11 +4,11 @@ import { verifyApiKey } from '../repositories/account-repository';
 import { ingestTraces } from '../repositories/trace-repository';
 import { route } from './request-context';
 
-/** `Authorization: Bearer rzl_…` or `x-rhizel-key: rzl_…` (`x-stacklens-key` from pre-rename SDKs still works). */
+/** `Authorization: Bearer rzl_…` or `x-rhizel-key: rzl_…` */
 function keyFrom(req: Request): string | undefined {
   const auth = req.headers.get('authorization');
   if (auth?.toLowerCase().startsWith('bearer ')) return auth.slice(7).trim();
-  return (req.headers.get('x-rhizel-key') ?? req.headers.get('x-stacklens-key'))?.trim() || undefined;
+  return req.headers.get('x-rhizel-key')?.trim() || undefined;
 }
 
 /**

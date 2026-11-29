@@ -5,12 +5,12 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anjanirathamsetti/stacklens.git",
+    "url": "git+https://github.com/anjanirathamsetti/rhizel.git",
     "directory": "sdks/node-tracer"
   },
-  "homepage": "https://github.com/anjanirathamsetti/stacklens/tree/main/sdks/node-tracer#readme",
+  "homepage": "https://github.com/anjanirathamsetti/rhizel/tree/main/sdks/node-tracer#readme",
   "bugs": {
-    "url": "https://github.com/anjanirathamsetti/stacklens/issues"
+    "url": "https://github.com/anjanirathamsetti/rhizel/issues"
   },
   "keywords": [
     "tracing",

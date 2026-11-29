@@ -6,11 +6,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anjanirathamsetti/stacklens.git"
+    "url": "git+https://github.com/anjanirathamsetti/rhizel.git"
   },
-  "homepage": "https://github.com/anjanirathamsetti/stacklens#readme",
+  "homepage": "https://github.com/anjanirathamsetti/rhizel#readme",
   "bugs": {
-    "url": "https://github.com/anjanirathamsetti/stacklens/issues"
+    "url": "https://github.com/anjanirathamsetti/rhizel/issues"
   },
   "packageManager": "npm@10.9.3",
   "engines": {

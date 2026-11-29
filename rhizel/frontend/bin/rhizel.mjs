@@ -21,7 +21,7 @@ const { values } = parseArgs({
   options: {
     port: { type: 'string', short: 'p', default: process.env.PORT ?? '4300' },
     host: { type: 'string', short: 'H', default: process.env.HOSTNAME ?? '0.0.0.0' },
-    'data-dir': { type: 'string', default: process.env.RHIZEL_DATA_DIR ?? process.env.STACKLENS_DATA_DIR },
+    'data-dir': { type: 'string', default: process.env.RHIZEL_DATA_DIR },
     help: { type: 'boolean', short: 'h' },
     version: { type: 'boolean', short: 'v' },
   },

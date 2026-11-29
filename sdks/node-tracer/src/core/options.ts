@@ -81,20 +81,8 @@ function envFlag(value: string | undefined): boolean | undefined {
   return value !== 'false' && value !== '0';
 }
 
-/** `RHIZEL_*` variables, with the pre-rename `STACKLENS_*` spelling filling in any that aren't set. */
-export function withLegacyEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  const out: NodeJS.ProcessEnv = { ...env };
-  for (const [k, v] of Object.entries(env)) {
-    if (!k.startsWith('STACKLENS_')) continue;
-    const name = `RHIZEL_${k.slice('STACKLENS_'.length)}`;
-    if (out[name] === undefined || out[name] === '') out[name] = v;
-  }
-  return out;
-}
-
 /** Merge user options with environment variables and defaults. */
-export function resolveOptions(o: RhizelOptions, rawEnv: NodeJS.ProcessEnv = process.env): ResolvedOptions {
-  const env = withLegacyEnv(rawEnv);
+export function resolveOptions(o: RhizelOptions, env: NodeJS.ProcessEnv = process.env): ResolvedOptions {
   return {
     application: o.application ?? o.serviceName ?? env.RHIZEL_APP ?? env.RHIZEL_SERVICE ?? defaultApplicationName(),
     project: o.project ?? env.RHIZEL_PROJECT ?? 'default',
