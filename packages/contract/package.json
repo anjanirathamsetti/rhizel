@@ -1,16 +1,16 @@
 {
-  "name": "@stacklens/types",
+  "name": "@rhizel/types",
   "version": "0.1.0",
-  "description": "Shared trace contract between the StackLens SDK and server",
+  "description": "Shared trace contract between the Rhizel SDK and server",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/anjanirathamsetti/stacklens.git",
+    "url": "git+https://github.com/anjanirathamsetti/rhizel.git",
     "directory": "packages/contract"
   },
-  "homepage": "https://github.com/anjanirathamsetti/stacklens/tree/main/packages/contract#readme",
+  "homepage": "https://github.com/anjanirathamsetti/rhizel/tree/main/packages/contract#readme",
   "bugs": {
-    "url": "https://github.com/anjanirathamsetti/stacklens/issues"
+    "url": "https://github.com/anjanirathamsetti/rhizel/issues"
   },
   "type": "module",
   "sideEffects": false,

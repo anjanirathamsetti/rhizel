@@ -41,7 +41,7 @@ const REPO_METHODS = [
  * runs show up in the call tree (kind = "repository" / "db").
  *
  * ```ts
- * stacklens.instrumentTypeORM(require('typeorm'));
+ * rhizel.instrumentTypeORM(require('typeorm'));
  * ```
  */
 export interface TypeOrmInstrumentOptions {
@@ -106,6 +106,6 @@ function patchQueryRunners(typeorm: any) {
     instrumentClass(C, { include: ['query'], kind: 'db', name: 'SQL' });
   }
   if (tracer.opts.debug && candidates.length === 0) {
-    console.log('[stacklens] no TypeORM query runners found – SQL spans disabled');
+    console.log('[rhizel] no TypeORM query runners found – SQL spans disabled');
   }
 }

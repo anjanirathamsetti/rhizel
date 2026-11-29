@@ -10,8 +10,8 @@ const pyStack = [
 
 describe('language', () => {
   it('reads the SDK language and falls back to the stack shape', () => {
-    expect(languageOf({ sdk: { name: 'stacklens-python-tracer', language: 'python' }, spans: [] })).toBe('python');
-    expect(languageOf({ sdk: { name: '@stacklens/node-tracer', language: 'node' }, spans: [] })).toBe('node');
+    expect(languageOf({ sdk: { name: 'rhizel-python-tracer', language: 'python' }, spans: [] })).toBe('python');
+    expect(languageOf({ sdk: { name: '@rhizel/node-tracer', language: 'node' }, spans: [] })).toBe('node');
     expect(languageOf({ spans: [{ error: { name: 'E', message: 'm', stack: pyStack } }] as never })).toBe('python');
     expect(languageOf({ spans: [] })).toBe('node');
     expect(languageOf(undefined)).toBe('node');

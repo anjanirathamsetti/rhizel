@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { instrument, stacklens, type TraceRecord } from '../src';
+import { instrument, rhizel, type TraceRecord } from '../src';
 
 /**
  * Loop / cardinality protection: a helper called in a 10,000-item loop must not turn into
@@ -23,15 +23,15 @@ const nextTrace = () =>
 
 async function traced(fn: () => unknown): Promise<TraceRecord> {
   const pending = nextTrace();
-  await stacklens.trace('job:test', fn as () => Promise<unknown>);
+  await rhizel.trace('job:test', fn as () => Promise<unknown>);
   return pending;
 }
 
-beforeAll(() => stacklens.init({ ...BASE, ...DEFAULTS }));
+beforeAll(() => rhizel.init({ ...BASE, ...DEFAULTS }));
 beforeEach(() => {
   exported.length = 0;
 });
-afterEach(() => stacklens.init({ ...BASE, ...DEFAULTS }));
+afterEach(() => rhizel.init({ ...BASE, ...DEFAULTS }));
 
 class PriceRepository {
   findPrice(sku: string) {
@@ -122,7 +122,7 @@ describe('repeated calls', () => {
   });
 
   it('can be turned off, leaving maxSpansPerTrace as the backstop', async () => {
-    stacklens.init({ ...BASE, ...DEFAULTS, maxRepeatedCalls: 0, maxSpansPerTrace: 100 });
+    rhizel.init({ ...BASE, ...DEFAULTS, maxRepeatedCalls: 0, maxSpansPerTrace: 100 });
     const cart = instrument(new CartService(instrument(new PriceRepository())));
     const trace = await traced(() => cart.checkout(items(1_000)));
     expect(trace.spans).toHaveLength(100);
@@ -133,7 +133,7 @@ describe('repeated calls', () => {
 
 describe('capture budget', () => {
   it('stops capturing values once maxCaptureBytes is used, but keeps timing', async () => {
-    stacklens.init({ ...BASE, ...DEFAULTS, maxCaptureBytes: 3_000, maxRepeatedCalls: 1_000 });
+    rhizel.init({ ...BASE, ...DEFAULTS, maxCaptureBytes: 3_000, maxRepeatedCalls: 1_000 });
     const cart = instrument(new CartService(instrument(new PriceRepository())));
     const trace = await traced(() => cart.checkout(items(200)));
     const lines = trace.spans.filter((s) => s.name === 'CartService.lineTotal');
@@ -150,9 +150,9 @@ describe('capture budget', () => {
 
 describe('logs', () => {
   it('keeps maxLogsPerSpan lines and counts the rest', async () => {
-    stacklens.init({ ...BASE, ...DEFAULTS, maxLogsPerSpan: 5 });
+    rhizel.init({ ...BASE, ...DEFAULTS, maxLogsPerSpan: 5 });
     const trace = await traced(() => {
-      for (let i = 0; i < 40; i++) stacklens.log('info', `line ${i}`);
+      for (let i = 0; i < 40; i++) rhizel.log('info', `line ${i}`);
     });
     const root = trace.spans[0];
     expect(root.logs).toHaveLength(5);

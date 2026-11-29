@@ -58,7 +58,7 @@ function getModules(app: any, opts: NestInstrumentOptions): Iterable<any> {
   if (opts.modulesContainer) return opts.modulesContainer.values();
   const container = app?.container ?? app?.['container'];
   if (container && typeof container.getModules === 'function') return container.getModules().values();
-  throw new Error('[stacklens] Could not access the Nest DI container. Pass { modulesContainer: app.get(ModulesContainer) }.');
+  throw new Error('[rhizel] Could not access the Nest DI container. Pass { modulesContainer: app.get(ModulesContainer) }.');
 }
 
 function isTypeOrmRepository(instance: any) {
@@ -70,7 +70,7 @@ function isTypeOrmRepository(instance: any) {
  *
  * ```ts
  * const app = await NestFactory.create(AppModule);
- * stacklens.instrumentNest(app);
+ * rhizel.instrumentNest(app);
  * await app.listen(3000);
  * ```
  *
@@ -115,7 +115,7 @@ export function instrumentNest(app: any, opts: NestInstrumentOptions = {}) {
   }
 
   if (tracer.opts.debug) {
-    console.log(`[stacklens] instrumented ${instrumented.length} Nest classes: ${[...new Set(instrumented)].join(', ')}`);
+    console.log(`[rhizel] instrumented ${instrumented.length} Nest classes: ${[...new Set(instrumented)].join(', ')}`);
   }
   return instrumented;
 }

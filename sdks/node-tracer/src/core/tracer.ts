@@ -1,6 +1,6 @@
 import { performance } from 'node:perf_hooks';
 import { approxSize, capture, inferType, serialize, type SerializeLimits } from '../serialization';
-import type { LogLevel, SpanKind, SpanRecord, StackLensOptions, TraceRecord } from '../types';
+import type { LogLevel, SpanKind, SpanRecord, RhizelOptions, TraceRecord } from '../types';
 import { originalConsole } from './console';
 import { newId, traceContext, type ActiveTrace, type SiblingGroup, type TraceContext } from './context';
 import { toSpanError } from './errors';
@@ -28,7 +28,7 @@ export type CallHandle =
   | { mode: 'dropped' };
 
 /** Sent with every trace so the UI can show the language (see `SdkInfo` in the contract). */
-const SDK_INFO = { name: '@stacklens/node-tracer', language: 'node', runtime: `Node.js ${process.versions.node}` };
+const SDK_INFO = { name: '@rhizel/node-tracer', language: 'node', runtime: `Node.js ${process.versions.node}` };
 
 /** Failing collapsed calls recorded individually per group (with their arguments), so errors stay debuggable. */
 const KEEP_COLLAPSED_ERRORS = 3;
@@ -54,7 +54,7 @@ export class Tracer {
     this.applyLimits();
   }
 
-  configure(o: StackLensOptions): void {
+  configure(o: RhizelOptions): void {
     const { application, ...rest } = this.opts;
     // an explicit serviceName in a later call wins over the previously resolved application
     this.opts = resolveOptions({ ...rest, application: o.application ?? o.serviceName ?? application, ...o });
@@ -307,7 +307,7 @@ export class Tracer {
     try {
       this.opts.exporter(record);
     } catch (e) {
-      if (this.opts.debug) originalConsole.warn('[stacklens] exporter error', e);
+      if (this.opts.debug) originalConsole.warn('[rhizel] exporter error', e);
     }
   }
 

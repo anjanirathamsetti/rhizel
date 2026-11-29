@@ -16,7 +16,7 @@ exports.priceItems = (items) => pricing.quote(items);
 
 /**
  * Sales report over many line items. Calls pricing.lineTotal (and through it the catalog
- * repository) once per item: with 10,000 items StackLens records the first 10 calls in full and
+ * repository) once per item: with 10,000 items Rhizel records the first 10 calls in full and
  * folds the rest into one row with call stats.
  */
 exports.buildReport = (itemCount) => {

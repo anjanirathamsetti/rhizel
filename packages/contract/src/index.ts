@@ -1,6 +1,6 @@
 /**
- * @stacklens/types — the wire contract between the StackLens SDK (`@stacklens/node-tracer`)
- * and the StackLens server. Anything that crosses the network lives here.
+ * @rhizel/types — the wire contract between the Rhizel SDK (`@rhizel/node-tracer`)
+ * and the Rhizel server. Anything that crosses the network lives here.
  *
  * Versioning: additive changes only within a major version. The server must accept
  * traces from any SDK of the same major version.
@@ -13,7 +13,7 @@ export type SpanStatus = 'ok' | 'error' | 'pending';
 
 export type LogLevel = 'log' | 'info' | 'warn' | 'error' | 'debug';
 
-/** A console line (or `stacklens.log()` call) captured while a span was executing. */
+/** A console line (or `rhizel.log()` call) captured while a span was executing. */
 export interface SpanLog {
   /** Milliseconds since the trace started. */
   t: number;
@@ -85,13 +85,13 @@ export interface OutboundCall {
   statusCode?: number;
   /** A W3C `traceparent` header was sent with the request. */
   propagated?: boolean;
-  /** Trace id the callee reported back (`x-stacklens-trace-id` response header). */
+  /** Trace id the callee reported back (`x-rhizel-trace-id` response header). */
   childTraceId?: string;
 }
 
 /** The SDK that recorded a trace. Lets the UI show the language and use its idioms (type names, signatures). */
 export interface SdkInfo {
-  /** Package name, e.g. `@stacklens/node-tracer` or `stacklens-python-tracer`. */
+  /** Package name, e.g. `@rhizel/node-tracer` or `rhizel-python-tracer`. */
   name: string;
   /** SDK version, e.g. `0.1.0`. */
   version?: string;
@@ -107,7 +107,7 @@ export interface TraceParent {
   traceId: string;
   /** Id of the outgoing-call span in the calling service. */
   spanId: string;
-  /** Application name of the caller, when it sent one (`tracestate: stacklens=<name>`). */
+  /** Application name of the caller, when it sent one (`tracestate: rhizel=<name>`). */
   service?: string;
 }
 
@@ -173,8 +173,8 @@ export interface IngestResponse {
   accepted: number;
 }
 
-/** Default port of the StackLens server. */
+/** Default port of the Rhizel server. */
 export const DEFAULT_SERVER_PORT = 4300;
 
-/** Path of the ingest endpoint on the StackLens server. */
+/** Path of the ingest endpoint on the Rhizel server. */
 export const INGEST_PATH = '/api/ingest';

@@ -1,4 +1,4 @@
-"""Calls to other services. inventory-api (Flask) and billing-api (Node/NestJS) run StackLens, so their
+"""Calls to other services. inventory-api (Flask) and billing-api (Node/NestJS) run Rhizel, so their
 call trees link under these calls; shipping-service (Node) and the providers don't."""
 
 import os

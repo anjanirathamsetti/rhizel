@@ -75,7 +75,7 @@ class CatalogSyncService {
   }
 }
 
-// Classes are exported too so StackLens auto-instrumentation can trace every layer.
+// Classes are exported too so Rhizel auto-instrumentation can trace every layer.
 module.exports = {
   catalogSync: new CatalogSyncService(new BatchProcessor(new ItemValidator(), new PriceCalculator(new CurrencyConverter()))),
   CatalogSyncService,

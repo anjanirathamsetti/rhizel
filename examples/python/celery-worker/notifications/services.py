@@ -25,7 +25,7 @@ class TemplateRenderer:
 
 
 class MailProviderClient:
-    """An external email API (doesn't run StackLens: no call graph, request/response recorded)."""
+    """An external email API (doesn't run Rhizel: no call graph, request/response recorded)."""
 
     def send(self, to: str, message: dict) -> dict:
         res = requests.post(

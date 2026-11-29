@@ -1,10 +1,10 @@
 /**
- * @stacklens/node-tracer — drop-in call-tree tracing for Node.js backends.
+ * @rhizel/node-tracer — drop-in call-tree tracing for Node.js backends.
  *
  * ```ts
- * import { stacklens } from '@stacklens/node-tracer';
- * stacklens.init({ application: 'orders-api', project: 'storefront' });
- * app.use(stacklens.express());
+ * import { rhizel } from '@rhizel/node-tracer';
+ * rhizel.init({ application: 'orders-api', project: 'storefront' });
+ * app.use(rhizel.express());
  * ```
  *
  * @packageDocumentation
@@ -18,7 +18,7 @@ import { expressMiddleware, type ExpressMiddlewareOptions } from './integrations
 import { instrumentHttpClient, propagationHeaders } from './integrations/http-client';
 import { instrumentNest, type NestInstrumentOptions } from './integrations/nestjs';
 import { instrumentTypeORM, type TypeOrmInstrumentOptions } from './integrations/typeorm';
-import type { InstrumentOptions, SpanKind, StackLensOptions } from './types';
+import type { InstrumentOptions, SpanKind, RhizelOptions } from './types';
 
 export * from './types';
 export { Traced, instrument, instrumentClass, unwrap, wrapFunction } from './instrumentation/wrap';
@@ -30,16 +30,16 @@ export { instrumentNest } from './integrations/nestjs';
 export { instrumentTypeORM } from './integrations/typeorm';
 export type { AutoInstrumentOptions, ExpressMiddlewareOptions, NestInstrumentOptions, TypeOrmInstrumentOptions };
 
-/** The StackLens SDK facade. */
-export const stacklens = {
+/** The Rhizel SDK facade. */
+export const rhizel = {
   /** Configure the tracer. Safe to call more than once; later calls override earlier ones. */
-  init(options: StackLensOptions = {}) {
+  init(options: RhizelOptions = {}) {
     tracer.configure(options);
     if (tracer.opts.captureConsole) patchConsole((level, args) => tracer.opts.captureConsole && tracer.addLog(level, args));
     // outgoing http/https/fetch calls: spans + W3C traceparent (checked per call, so later init() calls can turn it off)
     if (tracer.opts.enabled && (tracer.opts.captureOutbound || tracer.opts.propagate)) instrumentHttpClient();
     process.once('beforeExit', () => void tracer.flush());
-    return stacklens;
+    return rhizel;
   },
 
   /** Express (and NestJS-on-Express) entry-point middleware: one trace per request. */
@@ -108,7 +108,7 @@ export const stacklens = {
   },
 
   /**
-   * `traceparent` / `tracestate` headers for the current call, for transports StackLens doesn't patch
+   * `traceparent` / `tracestate` headers for the current call, for transports Rhizel doesn't patch
    * (message queues, gRPC, a custom HTTP client). `{}` outside a trace or with `propagate: false`.
    */
   propagationHeaders: (): Record<string, string> => propagationHeaders(),
@@ -117,4 +117,4 @@ export const stacklens = {
   flush: (): Promise<void> => tracer.flush(),
 };
 
-export default stacklens;
+export default rhizel;

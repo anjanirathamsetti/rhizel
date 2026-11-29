@@ -1,5 +1,5 @@
-// Flat ESLint config for the monorepo. stacklens/frontend/ extends it with Next.js rules in its own
-// eslint.config.mjs (linted via `npm run lint -w stacklens`).
+// Flat ESLint config for the monorepo. rhizel/frontend/ extends it with Next.js rules in its own
+// eslint.config.mjs (linted via `npm run lint -w rhizel`).
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import globals from 'globals';
@@ -8,7 +8,7 @@ import tseslint from 'typescript-eslint';
 export default tseslint.config(
   {
     ignores: [
-      'stacklens/frontend/**',
+      'rhizel/frontend/**',
       '**/node_modules/**',
       '**/dist/**',
       '**/.next/**',

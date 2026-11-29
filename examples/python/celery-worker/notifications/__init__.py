@@ -1,1 +1,1 @@
-"""notifications-worker: Celery tasks (emails, search index), traced with StackLens."""
+"""notifications-worker: Celery tasks (emails, search index), traced with Rhizel."""

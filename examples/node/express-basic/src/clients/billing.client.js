@@ -1,5 +1,5 @@
-// Calls the NestJS example (billing-api). Both apps run StackLens, so each request here carries a
-// W3C traceparent header and billing-api's call tree shows up under this call in the StackLens UI.
+// Calls the NestJS example (billing-api). Both apps run Rhizel, so each request here carries a
+// W3C traceparent header and billing-api's call tree shows up under this call in the Rhizel UI.
 const http = require('http');
 
 const BILLING_URL = process.env.BILLING_URL || 'http://localhost:3002';

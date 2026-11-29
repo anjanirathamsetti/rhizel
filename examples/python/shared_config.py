@@ -11,7 +11,7 @@ PROVIDERS_PORT = int(os.environ.get("PROVIDERS_PORT", "3013"))
 
 INVENTORY_URL = os.environ.get("INVENTORY_URL", f"http://localhost:{INVENTORY_PORT}")
 PROVIDERS_URL = os.environ.get("PROVIDERS_URL", f"http://localhost:{PROVIDERS_PORT}")
-# the Node examples (billing-api runs StackLens, shipping-service doesn't)
+# the Node examples (billing-api runs Rhizel, shipping-service doesn't)
 BILLING_URL = os.environ.get("BILLING_URL", "http://localhost:3002")
 SHIPPING_URL = os.environ.get("SHIPPING_URL", "http://localhost:3003")
 

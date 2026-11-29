@@ -2,8 +2,8 @@
 
 An orders API (controllers → handlers → services → repositories over a fake async DB) traced with zero changes to the business code:
 
-- `stacklens.autoInstrument()` wraps everything exported from `src/` via a `require` hook.
-- `stacklens.express()` creates one trace per request.
+- `rhizel.autoInstrument()` wraps everything exported from `src/` via a `require` hook.
+- `rhizel.express()` creates one trace per request.
 - A fake auth middleware sets `req.user`, which becomes the trace's user id.
 
 ```bash
@@ -16,8 +16,8 @@ curl localhost:3001/api/orders/2/fail   # a traced 500
 
 `POST /api/checkout/:userId` calls two services:
 
-- the NestJS example (`billing-api`, port 3002, `BILLING_URL`), which runs StackLens: a `fetch` GET for the invoice and a `node:http` POST for the order. In the trace view these calls expand into billing-api's own call tree.
-- `shipping-service` (port 3003, `SHIPPING_URL`), which doesn't: an axios POST for a quote. StackLens records the request and response and shows "Call graph not available".
+- the NestJS example (`billing-api`, port 3002, `BILLING_URL`), which runs Rhizel: a `fetch` GET for the invoice and a `node:http` POST for the order. In the trace view these calls expand into billing-api's own call tree.
+- `shipping-service` (port 3003, `SHIPPING_URL`), which doesn't: an axios POST for a quote. Rhizel records the request and response and shows "Call graph not available".
 
 `GET /api/shipping/labels/:orderId` streams a label from shipping-service with `fetch`.
 
@@ -25,7 +25,7 @@ See [docs/cross-service-tracing.md](../../../docs/cross-service-tracing.md) for 
 
 ## Heavy endpoints (big call trees)
 
-For trying StackLens on requests with thousands of internal calls (see `src/lab`):
+For trying Rhizel on requests with thousands of internal calls (see `src/lab`):
 
 | Endpoint | Pattern |
 |---|---|

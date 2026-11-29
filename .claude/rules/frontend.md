@@ -1,7 +1,7 @@
 ---
 description: Conventions for the Next.js UI
 paths:
-  - "stacklens/frontend/**"
+  - "rhizel/frontend/**"
 ---
 
 # Frontend rules

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * StackLens SDK conformance checker (language-agnostic).
+ * Rhizel SDK conformance checker (language-agnostic).
  *
  *   <sdk runner> > results.json && node sdks/conformance/check.mjs results.json
  *   <sdk runner> | node sdks/conformance/check.mjs -

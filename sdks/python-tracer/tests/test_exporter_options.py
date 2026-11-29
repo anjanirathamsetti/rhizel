@@ -6,10 +6,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-import stacklens
-from stacklens._options import host_matcher, resolve_options
-from stacklens._propagation import format_traceparent, format_tracestate, parent_from_headers, parse_traceparent, parse_tracestate
-from stacklens._tracer import tracer
+import rhizel
+from rhizel._options import host_matcher, resolve_options
+from rhizel._propagation import format_traceparent, format_tracestate, parent_from_headers, parse_traceparent, parse_tracestate
+from rhizel._tracer import tracer
 from conftest import assert_valid_trace
 
 
@@ -43,7 +43,7 @@ def init_http(**kw):
     tracer.initialized = False
     opts = dict(application="exp", settle_ms=0, debug=False, flush_interval_ms=50, batch_size=25)
     opts.update(kw)
-    stacklens.init(**opts)
+    rhizel.init(**opts)
     tracer.exporter._warned = False
 
 
@@ -52,9 +52,9 @@ def test_batches_traces_to_ingest_with_api_key():
     try:
         init_http(endpoint=c.endpoint, api_key="sk_test_123", batch_size=3)
         for i in range(7):
-            with stacklens.trace(f"job-{i}"):
+            with rhizel.trace(f"job-{i}"):
                 pass
-        assert stacklens.flush()
+        assert rhizel.flush()
         bodies = [r["body"] for r in c.requests]
         assert sum(len(b["traces"]) for b in bodies) == 7
         assert max(len(b["traces"]) for b in bodies) <= 3
@@ -72,7 +72,7 @@ def test_flush_interval_sends_without_explicit_flush():
     c = Collector()
     try:
         init_http(endpoint=c.endpoint, flush_interval_ms=30)
-        with stacklens.trace("job"):
+        with rhizel.trace("job"):
             pass
         deadline = time.time() + 3
         while not c.requests and time.time() < deadline:
@@ -85,9 +85,9 @@ def test_flush_interval_sends_without_explicit_flush():
 def test_collector_down_never_raises_and_warns_once(capsys):
     init_http(endpoint="http://127.0.0.1:9/api/ingest", debug=True)
     for _ in range(3):
-        with stacklens.trace("job"):
+        with rhizel.trace("job"):
             pass
-        stacklens.flush()
+        rhizel.flush()
     err = capsys.readouterr().err
     assert err.count("could not send traces") == 1
     assert tracer.exporter.failed_batches >= 1
@@ -97,10 +97,10 @@ def test_401_message_mentions_api_key(capsys):
     c = Collector(status=401)
     try:
         init_http(endpoint=c.endpoint, debug=True)
-        with stacklens.trace("job"):
+        with rhizel.trace("job"):
             pass
-        stacklens.flush()
-        assert "STACKLENS_API_KEY" in capsys.readouterr().err
+        rhizel.flush()
+        assert "RHIZEL_API_KEY" in capsys.readouterr().err
     finally:
         c.close()
 
@@ -111,21 +111,21 @@ def test_custom_exporter_errors_are_swallowed():
     def boom(_):
         raise RuntimeError("exporter failed")
 
-    stacklens.init(application="x", exporter=boom, settle_ms=0, debug=False)
-    with stacklens.trace("job"):
+    rhizel.init(application="x", exporter=boom, settle_ms=0, debug=False)
+    with rhizel.trace("job"):
         pass
-    assert stacklens.flush()
+    assert rhizel.flush()
 
 
 def test_settle_window_delays_export_and_flush_overrides_it():
     got = []
     tracer.initialized = False
-    stacklens.init(application="x", exporter=got.append, settle_ms=10_000, debug=False)
-    with stacklens.trace("job"):
+    rhizel.init(application="x", exporter=got.append, settle_ms=10_000, debug=False)
+    with rhizel.trace("job"):
         pass
     time.sleep(0.05)
     assert got == []
-    assert stacklens.flush()
+    assert rhizel.flush()
     assert len(got) == 1
 
 
@@ -136,14 +136,14 @@ def test_env_vars_and_defaults():
     o = resolve_options(
         {},
         env={
-            "STACKLENS_APP": "env-app",
-            "STACKLENS_PROJECT": "p",
-            "STACKLENS_ENV": "staging",
-            "STACKLENS_ENDPOINT": "http://collector:4300/api/ingest",
-            "STACKLENS_API_KEY": "k",
-            "STACKLENS_ENABLED": "false",
-            "STACKLENS_PROPAGATE": "0",
-            "STACKLENS_SAMPLE_RATE": "0.25",
+            "RHIZEL_APP": "env-app",
+            "RHIZEL_PROJECT": "p",
+            "RHIZEL_ENV": "staging",
+            "RHIZEL_ENDPOINT": "http://collector:4300/api/ingest",
+            "RHIZEL_API_KEY": "k",
+            "RHIZEL_ENABLED": "false",
+            "RHIZEL_PROPAGATE": "0",
+            "RHIZEL_SAMPLE_RATE": "0.25",
         },
     )
     assert (o.application, o.project, o.environment, o.endpoint, o.api_key) == ("env-app", "p", "staging", "http://collector:4300/api/ingest", "k")
@@ -154,7 +154,7 @@ def test_env_vars_and_defaults():
 
 
 def test_code_options_win_and_camel_case_is_accepted():
-    o = resolve_options({"serviceName": "svc", "maxRepeatedCalls": 3, "captureConsole": False}, env={"STACKLENS_APP": "env"})
+    o = resolve_options({"serviceName": "svc", "maxRepeatedCalls": 3, "captureConsole": False}, env={"RHIZEL_APP": "env"})
     assert o.application == "svc" and o.max_repeated_calls == 3 and o.capture_logging is False
     with pytest.raises(TypeError):
         resolve_options({"nope": 1}, env={})
@@ -162,9 +162,9 @@ def test_code_options_win_and_camel_case_is_accepted():
 
 def test_init_twice_keeps_earlier_options():
     tracer.initialized = False
-    stacklens.init(application="first", project="p1", debug=False)
-    stacklens.init(environment="prod")
-    o = stacklens.options()
+    rhizel.init(application="first", project="p1", debug=False)
+    rhizel.init(environment="prod")
+    o = rhizel.options()
     assert (o.application, o.project, o.environment) == ("first", "p1", "prod")
 
 
@@ -197,8 +197,8 @@ def test_traceparent_round_trip_and_validation():
 
 
 def test_tracestate():
-    assert format_tracestate("orders api") == "stacklens=orders api"
-    assert format_tracestate("a,b=c") == "stacklens=a_b_c"
-    assert parse_tracestate("vendor=x,stacklens=orders-api") == "orders-api"
+    assert format_tracestate("orders api") == "rhizel=orders api"
+    assert format_tracestate("a,b=c") == "rhizel=a_b_c"
+    assert parse_tracestate("vendor=x,rhizel=orders-api") == "orders-api"
     assert parse_tracestate("vendor=x") is None
-    assert parent_from_headers({"traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01", "tracestate": "stacklens=web"})["service"] == "web"
+    assert parent_from_headers({"traceparent": "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01", "tracestate": "rhizel=web"})["service"] == "web"

@@ -1,6 +1,6 @@
 ---
 name: verify-change
-description: Verify a StackLens change end to end (typecheck, lint, tests, build, conformance, browser check on a throwaway database) before reporting it done.
+description: Verify a Rhizel change end to end (typecheck, lint, tests, build, conformance, browser check on a throwaway database) before reporting it done.
 ---
 
 # Verify a change
@@ -8,7 +8,7 @@ description: Verify a StackLens change end to end (typecheck, lint, tests, build
 Run what the change touches; when unsure, run all of it.
 
 ```bash
-npm run build -w @stacklens/types        # contract first: others typecheck against its dist
+npm run build -w @rhizel/types        # contract first: others typecheck against its dist
 npm run typecheck                        # all workspaces
 npm run lint                             # 0 errors (warnings in older files are known)
 npm test                                 # contract, shared, SDK, backend
@@ -21,7 +21,7 @@ npm run build                            # production build (don't run while `np
 Never use the user's real data dir. Start a throwaway server:
 
 ```bash
-STACKLENS_DATA_DIR=<scratch dir> NEXT_DIST_DIR=.next-test npx next dev -p 4310   # from stacklens/frontend
+RHIZEL_DATA_DIR=<scratch dir> NEXT_DIST_DIR=.next-test npx next dev -p 4310   # from rhizel/frontend
 ```
 
 1. Create the first admin on `/welcome`, sign in.

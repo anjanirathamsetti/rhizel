@@ -1,13 +1,13 @@
 # SDK conformance
 
-Language-neutral checks that every StackLens SDK must pass.
+Language-neutral checks that every Rhizel SDK must pass.
 
 | File | Role |
 |---|---|
 | `scenarios.json` | The scenarios (nested calls, errors, loop collapsing, logs, cross-service calls) and what the resulting trace must contain. |
 | `check.mjs` | Validates a runner's output against `packages/contract/schema/trace.schema.json` and each scenario. |
-| `node-tracer/run.mjs` | Reference runner for `@stacklens/node-tracer`. |
-| `python-tracer/run.py` | Runner for `stacklens-python-tracer` (standard library only). |
+| `node-tracer/run.mjs` | Reference runner for `@rhizel/node-tracer`. |
+| `python-tracer/run.py` | Runner for `rhizel-python-tracer` (standard library only). |
 
 ```bash
 npm run conformance:node

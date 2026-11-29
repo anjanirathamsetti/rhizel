@@ -4,7 +4,7 @@ import zlib from 'node:zlib';
 import axios from 'axios';
 import express from 'express';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { stacklens, type SpanRecord, type TraceRecord } from '../src';
+import { rhizel, type SpanRecord, type TraceRecord } from '../src';
 import { tracer } from '../src/core/tracer';
 import { formatTraceparent, formatTracestate, hostMatcher, parseTraceparent, parseTracestate } from '../src/core/propagation';
 import { redactUrl, routeOf, wrapFetch } from '../src/integrations/http-client';
@@ -41,14 +41,14 @@ async function listen(app: express.Express): Promise<string> {
 }
 
 beforeAll(async () => {
-  stacklens.init({ application: 'orders-api', exporter: (t) => exported.push(t), settleMs: 0, captureConsole: false, debug: false });
+  rhizel.init({ application: 'orders-api', exporter: (t) => exported.push(t), settleMs: 0, captureConsole: false, debug: false });
 
   const c = express();
   c.use((req, _res, next) => {
     seen.push({ ...req.headers });
     next();
   });
-  c.use(stacklens.express());
+  c.use(rhizel.express());
   c.use(express.json());
   c.get('/orders/:id', (req, res) => res.json({ id: Number(req.params.id), total: 42, secret: 's3' }));
   c.post('/orders', (req, res) => res.status(201).json({ created: req.body }));
@@ -56,7 +56,7 @@ beforeAll(async () => {
   child = await listen(c);
 
   const p = express();
-  p.use(stacklens.express());
+  p.use(rhizel.express());
   p.get('/fetch', async (_req, res) => {
     const r = await fetch(`${child}/orders/7?token=abc&q=1`, { headers: { authorization: 'Bearer xyz' } });
     res.json({ upstream: await r.json() });
@@ -116,7 +116,7 @@ beforeEach(() => {
 /** Request the parent app (from outside any trace) and return the parent trace and the child traces linked to it. */
 async function call(path: string) {
   const res = await fetch(parent + path);
-  const id = res.headers.get('x-stacklens-trace-id')!;
+  const id = res.headers.get('x-rhizel-trace-id')!;
   await res.text();
   const p = await waitFor((t) => t.id === id);
   return { trace: p, children: () => exported.filter((t) => t.parent?.traceId === id) };
@@ -139,9 +139,9 @@ describe('W3C trace context', () => {
   });
 
   it('carries the application name in tracestate', () => {
-    expect(formatTracestate('orders api, v2=x')).toBe('stacklens=orders api_ v2_x');
-    expect(parseTracestate('congo=t61rcWkgMzE,stacklens=orders-api')).toBe('orders-api');
-    expect(parseTracestate(['a=1', 'stacklens=x'])).toBe('x');
+    expect(formatTracestate('orders api, v2=x')).toBe('rhizel=orders api_ v2_x');
+    expect(parseTracestate('congo=t61rcWkgMzE,rhizel=orders-api')).toBe('orders-api');
+    expect(parseTracestate(['a=1', 'rhizel=x'])).toBe('x');
     expect(parseTracestate('congo=1')).toBeUndefined();
   });
 
@@ -175,7 +175,7 @@ describe('outgoing calls', () => {
 
     // the child saw our ids and recorded us as its parent
     expect(seen[0].traceparent).toBe(formatTraceparent(trace.id, span.id));
-    expect(seen[0].tracestate).toBe('stacklens=orders-api');
+    expect(seen[0].tracestate).toBe('rhizel=orders-api');
     const [c] = children();
     expect(c.parent).toEqual({ traceId: trace.id, spanId: span.id, service: 'orders-api' });
     expect(span.outbound!.childTraceId).toBe(c.id);
@@ -261,7 +261,7 @@ describe('outgoing calls', () => {
 
   it('keeps a traceparent the caller already set', async () => {
     const theirs = '00-11111111111111111111111111111111-2222222222222222-01';
-    await stacklens.trace('job', () => fetch(`${child}/orders/1`, { headers: { traceparent: theirs } }).then((r) => r.text()));
+    await rhizel.trace('job', () => fetch(`${child}/orders/1`, { headers: { traceparent: theirs } }).then((r) => r.text()));
     expect(seen[0].traceparent).toBe(theirs);
   });
 
@@ -281,7 +281,7 @@ describe('outgoing calls', () => {
     const f = wrapFetch(polyfill);
     let job: TraceRecord | undefined;
     const pending = waitFor((t) => t.name === 'polyfill-job').then((t) => (job = t));
-    await stacklens.trace('polyfill-job', () => f(`${child}/orders/3`).then((r) => r.json()));
+    await rhizel.trace('polyfill-job', () => f(`${child}/orders/3`).then((r) => r.json()));
     await pending;
     const spans = outbound(job!);
     expect(spans).toHaveLength(1);
@@ -291,23 +291,23 @@ describe('outgoing calls', () => {
   });
 
   it('exposes propagationHeaders() for other transports', async () => {
-    expect(stacklens.propagationHeaders()).toEqual({});
+    expect(rhizel.propagationHeaders()).toEqual({});
     let headers: Record<string, string> = {};
     let traceId = '';
-    await stacklens.trace('queue-publish', () => {
-      headers = stacklens.propagationHeaders();
-      traceId = stacklens.currentTraceId()!;
+    await rhizel.trace('queue-publish', () => {
+      headers = rhizel.propagationHeaders();
+      traceId = rhizel.currentTraceId()!;
     });
     expect(parseTraceparent(headers.traceparent)?.traceId).toBe(traceId);
   });
 });
 
-describe('callees without StackLens', () => {
+describe('callees without Rhizel', () => {
   let plain = '';
   let plainServer: http.Server;
   const big = 'x'.repeat(200_000);
   beforeAll(async () => {
-    // a plain node:http service: no StackLens, so no traceparent handling and no x-stacklens-trace-id
+    // a plain node:http service: no Rhizel, so no traceparent handling and no x-rhizel-trace-id
     plainServer = http.createServer((req, res) => {
       const chunks: Buffer[] = [];
       req.on('data', (d) => chunks.push(d));
@@ -341,7 +341,7 @@ describe('callees without StackLens', () => {
   /** Run `fn` in a job trace and return its single outgoing-call span. */
   async function inJob<T>(name: string, fn: () => Promise<T>): Promise<{ value: T; span: SpanRecord; trace: TraceRecord }> {
     const pending = waitFor((t) => t.name === name);
-    const value = await stacklens.trace(name, fn);
+    const value = await rhizel.trace(name, fn);
     const trace = await pending;
     const spans = outbound(trace);
     expect(spans).toHaveLength(1);

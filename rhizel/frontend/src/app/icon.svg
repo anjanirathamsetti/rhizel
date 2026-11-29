@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <style>.ink { fill: #0b0b0c; } @media (prefers-color-scheme: dark) { .ink { fill: #f5f5f4; } }</style>
+  <rect class="ink" x="0" y="0" width="5" height="2"/><rect class="ink" x="0" y="0" width="2" height="5"/><rect class="ink" x="11" y="0" width="5" height="2"/><rect class="ink" x="14" y="0" width="2" height="5"/><rect class="ink" x="0" y="14" width="5" height="2"/><rect class="ink" x="0" y="11" width="2" height="5"/><rect class="ink" x="11" y="14" width="5" height="2"/><rect class="ink" x="14" y="11" width="2" height="5"/><rect class="ink" x="3" y="3" width="2" height="2"/><rect class="ink" x="11" y="3" width="2" height="2"/><rect class="ink" x="3" y="11" width="2" height="2"/><rect class="ink" x="11" y="11" width="2" height="2"/>
+  <rect x="6" y="6" width="4" height="4" fill="#ff5a46"/>
+</svg>

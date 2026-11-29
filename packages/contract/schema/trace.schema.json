@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://stacklens.dev/schema/trace/v1.json",
-  "title": "StackLens ingest payload (contract v1)",
-  "description": "Body of POST /api/ingest. Every StackLens SDK, in any language, must produce payloads that validate against this schema. Mirrors packages/contract/src/index.ts; a test keeps the two in sync. Additive changes only within a major version.",
+  "$id": "https://rhizel.dev/schema/trace/v1.json",
+  "title": "Rhizel ingest payload (contract v1)",
+  "description": "Body of POST /api/ingest. Every Rhizel SDK, in any language, must produce payloads that validate against this schema. Mirrors packages/contract/src/index.ts; a test keeps the two in sync. Additive changes only within a major version.",
   "oneOf": [{ "$ref": "#/$defs/IngestRequest" }, { "$ref": "#/$defs/TraceRecord" }],
   "$defs": {
     "IngestRequest": {
@@ -88,7 +88,7 @@
         "host": { "type": "string", "description": "hostname[:port] of the callee." },
         "statusCode": { "type": "integer" },
         "propagated": { "type": "boolean", "description": "A W3C traceparent header was sent." },
-        "childTraceId": { "type": "string", "minLength": 1, "description": "Trace id the callee returned in x-stacklens-trace-id." }
+        "childTraceId": { "type": "string", "minLength": 1, "description": "Trace id the callee returned in x-rhizel-trace-id." }
       },
       "additionalProperties": false
     },
@@ -108,7 +108,7 @@
       "description": "The SDK that recorded the trace, so the UI can show the language and use its idioms.",
       "required": ["name", "language"],
       "properties": {
-        "name": { "type": "string", "description": "Package name, e.g. @stacklens/node-tracer or stacklens-python-tracer." },
+        "name": { "type": "string", "description": "Package name, e.g. @rhizel/node-tracer or rhizel-python-tracer." },
         "version": { "type": "string" },
         "language": { "type": "string", "description": "Language of the instrumented app, lower-case: node, python, …" },
         "runtime": { "type": "string", "description": "Runtime and version, e.g. Node.js 22.12.0 or CPython 3.12.4." }

@@ -1,0 +1,293 @@
+@import 'tailwindcss';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.967 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.967 0 0);
+  --muted-foreground: oklch(0.52 0 0);
+  --accent: oklch(0.955 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  /* hover fill for navigation: a tint, so it shows on any surface (the shell is nearly as light as --accent) */
+  --hover: oklch(0 0 0 / 5.5%);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.975 0 0);
+  /* page background behind the content card */
+  --shell: oklch(0.944 0.003 260);
+  --shadow-panel: 0 1px 2px oklch(0 0 0 / 0.04), 0 4px 16px -6px oklch(0 0 0 / 0.08);
+  /* Accent: graphite. Neutral on purpose, so the logo's coral bar is the one point of colour. */
+  --brand: oklch(0.44 0 0);
+  /* Charts, data bars and decorative gradients keep the original blue. */
+  --viz: oklch(0.62 0.19 259);
+  --success: oklch(0.6 0.15 155);
+  --warning: oklch(0.72 0.16 70);
+  --destructive: oklch(0.63 0.19 22);
+  --radius: 0.6rem;
+}
+
+.dark {
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.175 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.235 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.235 0 0);
+  --muted-foreground: oklch(0.68 0 0);
+  --accent: oklch(0.25 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --hover: oklch(1 0 0 / 8%);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.165 0 0);
+  --shell: oklch(0.115 0 0);
+  --shadow-panel: 0 0 0 1px oklch(1 0 0 / 0.02), 0 6px 24px -8px oklch(0 0 0 / 0.6);
+  --brand: oklch(0.85 0 0);
+  --viz: oklch(0.7 0.16 259);
+  --success: oklch(0.72 0.15 155);
+  --warning: oklch(0.8 0.15 75);
+  --destructive: oklch(0.72 0.15 20);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-hover: var(--hover);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-shell: var(--shell);
+  --shadow-panel: var(--shadow-panel);
+  --color-brand: var(--brand);
+  --color-viz: var(--viz);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  ::selection {
+    @apply bg-brand/25;
+  }
+}
+
+/* Thin, unobtrusive scrollbars */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklch, var(--muted-foreground) 30%, transparent) transparent;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.animate-pulse-dot {
+  animation: pulse-dot 1.6s ease-in-out infinite;
+}
+
+@keyframes flash-row {
+  from {
+    background-color: color-mix(in oklch, var(--brand) 14%, transparent);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+.animate-flash {
+  animation: flash-row 1.6s ease-out;
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(16px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes menu-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes menu-pop-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* PDF exports (/print/*): A4, light, page numbers in the footer        */
+/* ------------------------------------------------------------------ */
+
+@page {
+  size: A4;
+  margin: 13mm 12mm 15mm;
+  /* the running title on the left is set per report (components/print/print-document.tsx) */
+  @bottom-left {
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 7.5pt;
+    color: #737373;
+  }
+  @bottom-right {
+    content: 'Page ' counter(page) ' of ' counter(pages);
+    font-family: ui-sans-serif, system-ui, sans-serif;
+    font-size: 7.5pt;
+    color: #737373;
+  }
+}
+
+@media print {
+  html,
+  body {
+    background: white !important;
+  }
+  /* keep badge fills, bars and chart colours instead of dropping backgrounds */
+  * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* PDF frame: the Rhizel bar (thead) repeats on every page; the single body cell flows across pages */
+.print-frame > thead {
+  display: table-header-group;
+}
+.print-frame > tbody > tr {
+  break-inside: auto;
+}
+
+/* repeat the header row on every page and never cut a row in half */
+.print-table thead {
+  display: table-header-group;
+}
+.print-table tr {
+  break-inside: avoid;
+}
+.print-table td {
+  overflow-wrap: anywhere;
+}
+
+/* ------------------------------------------------------------------ */
+/* Sign-in background (features/auth/auth-background.tsx): a faint grid */
+/* where a few small squares light up and fade. Still for reduced motion. */
+/* ------------------------------------------------------------------ */
+
+.rz-blip {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rz-blip {
+    animation: rz-blip 7s ease-in-out infinite;
+  }
+  .rz-form-in {
+    animation: rz-rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rz-blip {
+    opacity: 0.35;
+  }
+}
+@keyframes rz-blip {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45%,
+  55% {
+    opacity: 1;
+  }
+}
+@keyframes rz-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

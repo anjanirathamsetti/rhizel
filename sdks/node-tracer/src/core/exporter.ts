@@ -14,7 +14,7 @@ export interface HttpExporterOptions {
 }
 
 /**
- * Batches traces and POSTs them to the StackLens server, off the request path.
+ * Batches traces and POSTs them to the Rhizel server, off the request path.
  *
  * Each trace is JSON-encoded when it is queued rather than the whole batch at once: spreading the
  * encoding work avoids one large `JSON.stringify` stalling the event loop (visible as p99 latency).
@@ -37,7 +37,7 @@ export class HttpExporter {
     try {
       json = JSON.stringify(record);
     } catch (e) {
-      if (this.opts.debug()) originalConsole.warn('[stacklens] could not encode trace', (e as Error).message);
+      if (this.opts.debug()) originalConsole.warn('[rhizel] could not encode trace', (e as Error).message);
       return;
     }
     this.queue.push(json);
@@ -68,14 +68,14 @@ export class HttpExporter {
         if (!res.ok)
           throw new Error(
             res.status === 401
-              ? `HTTP 401 – ${apiKey ? 'API key rejected' : 'the server requires an API key (set STACKLENS_API_KEY)'}`
+              ? `HTTP 401 – ${apiKey ? 'API key rejected' : 'the server requires an API key (set RHIZEL_API_KEY)'}`
               : `HTTP ${res.status}`,
           );
         this.warned = false;
       } catch (e) {
         if (this.opts.debug() && !this.warned) {
           this.warned = true;
-          originalConsole.warn(`[stacklens] could not send traces to ${endpoint}: ${(e as Error).message}`);
+          originalConsole.warn(`[rhizel] could not send traces to ${endpoint}: ${(e as Error).message}`);
         }
       }
     });

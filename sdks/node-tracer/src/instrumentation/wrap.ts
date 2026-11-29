@@ -4,8 +4,8 @@ import { tracer } from '../core/tracer';
 import { getParamNames } from '../serialization';
 import type { InstrumentOptions, SpanKind } from '../types';
 
-const WRAPPED = Symbol.for('stacklens.wrapped');
-const ORIGINAL = Symbol.for('stacklens.original');
+const WRAPPED = Symbol.for('rhizel.wrapped');
+const ORIGINAL = Symbol.for('rhizel.original');
 const PATCHED_PROTOS = new WeakSet<object>();
 
 /** Prototypes we never walk into / patch (would trace the whole runtime). */

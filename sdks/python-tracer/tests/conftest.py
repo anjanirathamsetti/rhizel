@@ -7,8 +7,8 @@ from socketserver import ThreadingMixIn
 
 import pytest
 
-import stacklens
-from stacklens._tracer import tracer
+import rhizel
+from rhizel._tracer import tracer
 
 SCHEMA_PATH = os.path.join(os.path.dirname(__file__), "..", "..", "..", "packages", "contract", "schema", "trace.schema.json")
 
@@ -21,7 +21,7 @@ class Captured:
         self.traces.append(record)
 
     def flush(self) -> List[Dict[str, Any]]:
-        assert stacklens.flush(5.0)
+        assert rhizel.flush(5.0)
         return self.traces
 
     def one(self, name: Optional[str] = None) -> Dict[str, Any]:
@@ -37,7 +37,7 @@ def configure(**options: Any) -> Captured:
     tracer.initialized = False
     defaults = dict(application="test-app", project="tests", environment="test", exporter=cap, settle_ms=0, debug=False, capture_logging=True)
     defaults.update(options)
-    stacklens.init(**defaults)
+    rhizel.init(**defaults)
     return cap
 
 
@@ -45,7 +45,7 @@ def configure(**options: Any) -> Captured:
 def captured() -> Captured:
     cap = configure()
     yield cap
-    stacklens.flush(2.0)
+    rhizel.flush(2.0)
 
 
 def spans_by_name(trace: Dict[str, Any], name: str) -> List[Dict[str, Any]]:

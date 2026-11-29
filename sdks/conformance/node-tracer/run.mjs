@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Conformance runner for the Node.js SDK: implements sdks/conformance/scenarios.json with
-// @stacklens/node-tracer and prints { "<scenario>": TraceRecord } to stdout.
-//   npm run build -w @stacklens/node-tracer && node sdks/conformance/node-tracer/run.mjs | node sdks/conformance/check.mjs -
+// @rhizel/node-tracer and prints { "<scenario>": TraceRecord } to stdout.
+//   npm run build -w @rhizel/node-tracer && node sdks/conformance/node-tracer/run.mjs | node sdks/conformance/check.mjs -
 import http from 'node:http';
-import { stacklens } from '@stacklens/node-tracer';
+import { rhizel } from '@rhizel/node-tracer';
 
 const captured = [];
-stacklens.init({
+rhizel.init({
   application: 'conformance',
   enabled: true,
   sampleRate: 1,
@@ -61,12 +61,12 @@ class BatchService {
 }
 class AuditService {
   record(event) {
-    stacklens.log('recorded', { event });
+    rhizel.log('recorded', { event });
     return true;
   }
 }
 for (const cls of [OrderRepository, OrderService, OrderController, PaymentService, BatchHelper, BatchService, AuditService])
-  stacklens.instrumentClass(cls);
+  rhizel.instrumentClass(cls);
 
 const scenarios = {
   'nested-calls': () => new OrderController(new OrderService(new OrderRepository())).create({ sku: 'A-1', qty: 2 }),
@@ -78,7 +78,7 @@ const scenarios = {
 const results = {};
 for (const [name, fn] of Object.entries(scenarios)) {
   captured.length = 0;
-  await stacklens.trace(`conformance.${name}`, fn).catch(() => {});
+  await rhizel.trace(`conformance.${name}`, fn).catch(() => {});
   await new Promise((r) => setTimeout(r, 20)); // traces are exported after settleMs
   results[name] = captured[0];
 }
@@ -86,7 +86,7 @@ for (const [name, fn] of Object.entries(scenarios)) {
 // cross-service: an instrumented callee (a plain node:http server using the Express-style middleware)
 // and a job that calls it with fetch
 {
-  const middleware = stacklens.express();
+  const middleware = rhizel.express();
   const callee = http.createServer((req, res) =>
     middleware(req, res, () => {
       res.setHeader('content-type', 'application/json');
@@ -96,7 +96,7 @@ for (const [name, fn] of Object.entries(scenarios)) {
   await new Promise((r) => callee.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${callee.address().port}`;
   captured.length = 0;
-  await stacklens.trace('conformance.cross-service', async () => (await fetch(`${base}/orders/1`)).json());
+  await rhizel.trace('conformance.cross-service', async () => (await fetch(`${base}/orders/1`)).json());
   await new Promise((r) => setTimeout(r, 50));
   callee.close();
   results['cross-service'] = captured.find((t) => t.name === 'conformance.cross-service');

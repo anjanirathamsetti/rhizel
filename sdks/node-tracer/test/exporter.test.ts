@@ -45,13 +45,13 @@ describe('HttpExporter', () => {
 
   it('sends the API key as a bearer token only when one is set', async () => {
     authHeaders.length = 0;
-    const withKey = new HttpExporter({ endpoint: () => endpoint, apiKey: () => 'slk_test', debug: () => false });
+    const withKey = new HttpExporter({ endpoint: () => endpoint, apiKey: () => 'rzl_test', debug: () => false });
     withKey.enqueue(record('k1'));
     await withKey.flush();
     const without = new HttpExporter({ endpoint: () => endpoint, debug: () => false });
     without.enqueue(record('k2'));
     await without.flush();
-    expect(authHeaders).toEqual(['Bearer slk_test', undefined]);
+    expect(authHeaders).toEqual(['Bearer rzl_test', undefined]);
   });
 
   it('never throws when the server is unreachable', async () => {

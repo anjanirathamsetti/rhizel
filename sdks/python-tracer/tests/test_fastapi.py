@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-import stacklens
+import rhizel
 from conftest import assert_valid_trace, parent_of, span, spans_by_name
 
 fastapi = pytest.importorskip("fastapi")
@@ -13,7 +13,7 @@ from starlette.applications import Starlette  # noqa: E402
 from starlette.responses import JSONResponse, StreamingResponse  # noqa: E402
 from starlette.routing import Route  # noqa: E402
 
-from stacklens.integrations.fastapi import instrument_fastapi  # noqa: E402
+from rhizel.integrations.fastapi import instrument_fastapi  # noqa: E402
 
 
 class InventoryRepository:
@@ -30,8 +30,8 @@ class InventoryService:
         return await asyncio.gather(*(self.repo.stock(s) for s in skus))
 
 
-stacklens.instrument_class(InventoryRepository)
-stacklens.instrument_class(InventoryService)
+rhizel.instrument_class(InventoryRepository)
+rhizel.instrument_class(InventoryService)
 
 
 class Reservation(BaseModel):
@@ -53,7 +53,7 @@ def make_app():
 
     @app.post("/reservations", status_code=201)
     def reserve(body: Reservation, user=Depends(current_user)):
-        stacklens.set_user(user["id"])
+        rhizel.set_user(user["id"])
         return {"reserved": body.qty, "sku": body.sku}
 
     @app.get("/missing/{sku}")
@@ -87,7 +87,7 @@ def test_request_trace_route_and_handler_span(captured, client):
     assert r.status_code == 200
     t = captured.one()
     assert_valid_trace(t)
-    assert r.headers["x-stacklens-trace-id"] == t["id"]
+    assert r.headers["x-rhizel-trace-id"] == t["id"]
     assert t["name"] == "GET /stock/{sku}" and t["kind"] == "http"
     http = t["http"]
     assert http["route"] == "/stock/{sku}" and http["statusCode"] == 200 and http["url"] == "/stock/kb-01?verbose=true"
@@ -140,7 +140,7 @@ def test_streaming_and_routes_added_later(captured, client):
 
 def test_incoming_traceparent_links_the_trace(captured, client):
     tp = "00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01"
-    client.get("/stock/a", headers={"traceparent": tp, "tracestate": "stacklens=web-bff"})
+    client.get("/stock/a", headers={"traceparent": tp, "tracestate": "rhizel=web-bff"})
     assert captured.one()["parent"] == {"traceId": "0af7651916cd43dd8448eb211c80319c", "spanId": "b7ad6b7169203331", "service": "web-bff"}
 
 

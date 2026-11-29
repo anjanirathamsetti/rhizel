@@ -1,6 +1,6 @@
-# Writing a StackLens SDK
+# Writing a Rhizel SDK
 
-StackLens records **every function call** in a request — arguments, return values, errors, logs — as a call tree. An SDK for a new language does the same and sends it in the [trace contract](contract.md) format.
+Rhizel records **every function call** in a request — arguments, return values, errors, logs — as a call tree. An SDK for a new language does the same and sends it in the [trace contract](contract.md) format.
 
 ## Where it goes
 
@@ -22,8 +22,8 @@ Use the language's own build tool and package registry (PyPI, Maven, Go modules�
 4. **Capture:** copy arguments and the return value at call time, with the same limits as the Node SDK (`maxDepth`, `maxStringLength`, `maxArrayLength`, `maxObjectKeys`, `maxCaptureBytes`) and key-based redaction (`password`, `token`, `authorization`, …).
 5. **Cardinality:** after `maxRepeatedCalls` identical sibling calls, fold the rest into one span with `collapsed`; stop recording after `maxSpansPerTrace` and set `truncated` / `droppedSpans`.
 6. **Errors and logs:** set `status: "error"` and `error { name, message, stack }` on the span that threw; attach log lines to the current span.
-7. **Export:** batch traces and `POST` them to `STACKLENS_ENDPOINT` (default `http://localhost:4300/api/ingest`) in the background, with `Authorization: Bearer <STACKLENS_API_KEY>` when set. Never block or fail the user's request.
-8. **Options:** read the same names as the Node SDK (`application`, `project`, `environment`, `endpoint`, `apiKey`, `sampleRate`, `captureArgs`, `captureResults`, …), in the language's casing (Python: `sample_rate`), from code or `STACKLENS_*` environment variables.
+7. **Export:** batch traces and `POST` them to `RHIZEL_ENDPOINT` (default `http://localhost:4300/api/ingest`) in the background, with `Authorization: Bearer <RHIZEL_API_KEY>` when set. Never block or fail the user's request.
+8. **Options:** read the same names as the Node SDK (`application`, `project`, `environment`, `endpoint`, `apiKey`, `sampleRate`, `captureArgs`, `captureResults`, …), in the language's casing (Python: `sample_rate`), from code or `RHIZEL_*` environment variables.
 9. **Identify yourself:** set `sdk: { name, version, language, runtime }` on every trace so the UI can show the language and use its idioms. Use the language's own type names in `argTypes`/`resultType` and its native stack-trace format.
 
 ## Proving it

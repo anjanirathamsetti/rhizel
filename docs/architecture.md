@@ -1,7 +1,7 @@
 # Architecture
 
 ```
-your API ──(@stacklens/node-tracer)──► POST /api/ingest ──► StackLens server ──► UI
+your API ──(@rhizel/node-tracer)──► POST /api/ingest ──► Rhizel server ──► UI
                                                          │   ▲  LISTEN/NOTIFY (live updates)
                                                          ▼   │
                                                    PostgreSQL (traces, error_events, incidents, user_settings)
@@ -11,12 +11,12 @@ your API ──(@stacklens/node-tracer)──► POST /api/ingest ──► Stac
 
 | Path | Package | Role |
 |---|---|---|
-| `packages/contract` | `@stacklens/types` | Wire contract: TS types plus `schema/trace.schema.json`, the language-neutral source of truth for every SDK. |
-| `packages/shared` | `@stacklens/shared` (private) | Isomorphic helpers used by frontend and backend: API types, span-tree maths, SQL/type formatters, config defaults. |
-| `sdks/node-tracer` | `@stacklens/node-tracer` | Node.js SDK, embedded in your app. ESM + CJS. |
+| `packages/contract` | `@rhizel/types` | Wire contract: TS types plus `schema/trace.schema.json`, the language-neutral source of truth for every SDK. |
+| `packages/shared` | `@rhizel/shared` (private) | Isomorphic helpers used by frontend and backend: API types, span-tree maths, SQL/type formatters, config defaults. |
+| `sdks/node-tracer` | `@rhizel/node-tracer` | Node.js SDK, embedded in your app. ESM + CJS. |
 | `sdks/conformance` | — | Scenarios + checker every SDK (any language) must pass. |
-| `stacklens/backend` | `@stacklens/backend` (private) | Server core with no Next.js dependency: HTTP handlers (`Request → Response`), auth, db, repositories, services. |
-| `stacklens/frontend` | `stacklens` | Next.js UI. Compiles the backend in (`transpilePackages`) and ships as one npm CLI / Docker image. |
+| `rhizel/backend` | `@rhizel/backend` (private) | Server core with no Next.js dependency: HTTP handlers (`Request → Response`), auth, db, repositories, services. |
+| `rhizel/frontend` | `rhizel` | Next.js UI. Compiles the backend in (`transpilePackages`) and ships as one npm CLI / Docker image. |
 | `examples/<language>/*` | private | Runnable demo apps. |
 
 Dependency direction: `frontend → backend → shared → contract`, and `sdks/* → contract`. Nothing depends on the frontend, and the backend never imports Next.js or React.
@@ -50,7 +50,7 @@ At full load on the Express example, tracing every request costs about 5–20% t
 
 ## Server
 
-### Backend (`stacklens/backend/src`)
+### Backend (`rhizel/backend/src`)
 
 | Folder | Contents |
 |---|---|
@@ -64,11 +64,11 @@ At full load on the Express example, tracing every request costs about 5–20% t
 
 Because handlers only use web-standard `Request`/`Response`, the same backend can be mounted on another HTTP server later without touching the UI.
 
-### Frontend (`stacklens/frontend/src`)
+### Frontend (`rhizel/frontend/src`)
 
 | Folder | Contents |
 |---|---|
-| `app/` | Next.js routes only: thin `page.tsx` files and `api/**/route.ts` adapters (`export { GET } from '@stacklens/backend/http/…'`). |
+| `app/` | Next.js routes only: thin `page.tsx` files and `api/**/route.ts` adapters (`export { GET } from '@rhizel/backend/http/…'`). |
 | `features/<name>/` | Page implementations and their private components. |
 | `components/` | Shared UI: `ui/`, `layout/`, `charts/`, `data-display/`. |
 | `lib/` | Client helpers: URL filter state, settings context, formatting. |
@@ -76,7 +76,7 @@ Because handlers only use web-standard `Request`/`Response`, the same backend ca
 
 **Storage: PostgreSQL.**
 - **Production:** set `DATABASE_URL` to use an external PostgreSQL server (via `pg`, pooled).
-- **Local / `npx`:** without it, an embedded PostgreSQL (PGlite) runs in `STACKLENS_DATA_DIR/pg`, with the same schema and SQL.
+- **Local / `npx`:** without it, an embedded PostgreSQL (PGlite) runs in `RHIZEL_DATA_DIR/pg`, with the same schema and SQL.
 
 | Table | Contents |
 |---|---|
@@ -84,12 +84,12 @@ Because handlers only use web-standard `Request`/`Response`, the same backend ca
 | `error_events` | One row per error origin, denormalized for fast error groups and incident tracking. |
 | `incidents` | Demo-mode incidents (real ServiceNow incidents stay in ServiceNow). |
 | `user_settings` | Per-browser preferences (profile, thresholds, UI state), keyed by an anonymous cookie. |
-| `stacklens_migrations`, `stacklens_meta` | Applied schema migrations; one-shot jobs. |
+| `rhizel_migrations`, `rhizel_meta` | Applied schema migrations; one-shot jobs. |
 
 - **Queries:** filtering, sorting, paging, metrics (percentiles, time buckets), error groups and facets run as SQL. Hotspots aggregate the most recent 2,000 call trees in range.
 - **Retention:** a background job runs every minute; with several replicas, only one runs it at a time (advisory lock).
-  - Full call trees are kept for the newest `STACKLENS_MAX_TRACES` healthy traces and `STACKLENS_MAX_ERROR_TRACES` traces with errors. Older traces keep their summary row.
-  - Summaries older than `STACKLENS_RETENTION_DAYS`, or beyond `STACKLENS_MAX_SUMMARIES`, are deleted.
+  - Full call trees are kept for the newest `RHIZEL_MAX_TRACES` healthy traces and `RHIZEL_MAX_ERROR_TRACES` traces with errors. Older traces keep their summary row.
+  - Summaries older than `RHIZEL_RETENTION_DAYS`, or beyond `RHIZEL_MAX_SUMMARIES`, are deleted.
 - **Migrations:** versioned and forward-only, applied on startup under an advisory lock. Data from older JSON-file versions is imported once.
 
-**Live updates:** ingest sends `NOTIFY stacklens_traces`. Each replica's `GET /api/stream` (server-sent events) `LISTEN`s and tells its browsers. Pages refetch at most every 3 seconds, rendered as low-priority React transitions.
+**Live updates:** ingest sends `NOTIFY rhizel_traces`. Each replica's `GET /api/stream` (server-sent events) `LISTEN`s and tells its browsers. Pages refetch at most every 3 seconds, rendered as low-priority React transitions.

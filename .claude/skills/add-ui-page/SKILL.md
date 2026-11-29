@@ -1,12 +1,12 @@
 ---
 name: add-ui-page
-description: Add a new page or major view to the StackLens UI (route, feature folder, sidebar entry, data fetching).
+description: Add a new page or major view to the Rhizel UI (route, feature folder, sidebar entry, data fetching).
 ---
 
 # Add a UI page
 
-1. **Feature folder** – `stacklens/frontend/src/features/<name>/<name>-page.tsx` (client component unless it only renders static content) plus `components/` for private pieces.
-2. **Route** – `stacklens/frontend/src/app/(app)/<name>/page.tsx`:
+1. **Feature folder** – `rhizel/frontend/src/features/<name>/<name>-page.tsx` (client component unless it only renders static content) plus `components/` for private pieces.
+2. **Route** – `rhizel/frontend/src/app/(app)/<name>/page.tsx`:
    ```tsx
    import type { Metadata } from 'next';
 

@@ -2,15 +2,16 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
-  <img src="docs/images/logo-light.svg" width="72" height="72" alt="StackLens logo">
+  <img src="docs/images/logo-light.svg" width="72" height="72" alt="Rhizel logo">
 </picture>
 
-# StackLens
+# Rhizel
 
 **See every function call inside every request.**<br>
+<sub>Pronounced “RYE-zel”, from *rhizome*: a root network where everything connects.</sub><br>
 Call-tree tracing for Node.js and Python backends: arguments, return values, SQL, errors and logs, function by function, across services.
 
-[![CI](https://github.com/anjanirathamsetti/stacklens/actions/workflows/ci.yml/badge.svg)](https://github.com/anjanirathamsetti/stacklens/actions/workflows/ci.yml)
+[![CI](https://github.com/anjanirathamsetti/rhizel/actions/workflows/ci.yml/badge.svg)](https://github.com/anjanirathamsetti/rhizel/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-1f2328.svg)](LICENSE)
 ![Node 22.12+](https://img.shields.io/badge/node-22.12%2B-1f2328.svg)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-1f2328.svg)
@@ -22,14 +23,14 @@ Call-tree tracing for Node.js and Python backends: arguments, return values, SQL
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/trace-detail-dark.png">
-  <img src="docs/images/trace-detail-light.png" alt="A checkout request in StackLens: the call tree shows the orders API's controller, services and repositories, an outgoing call to billing-api expanded into its own call tree, and the inspector with the arguments and return value of the selected call." width="100%">
+  <img src="docs/images/trace-detail-light.png" alt="A checkout request in Rhizel: the call tree shows the orders API's controller, services and repositories, outgoing calls to cart-api, shipping-api and orders-api, with orders-api expanded into its own call tree." width="100%">
 </picture>
 
 </div>
 
-## Why StackLens
+## Why Rhizel
 
-APM tools tell you a request was slow. Logs tell you what someone remembered to print. StackLens records **what your code actually did**: every controller, service, repository and SQL call in a request, with the values that went in and came out, so you can debug production behaviour without adding a single `console.log`.
+APM tools tell you a request was slow. Logs tell you what someone remembered to print. Rhizel records **what your code actually did**: every controller, service, repository and SQL call in a request, with the values that went in and came out, so you can debug production behaviour without adding a single `console.log`.
 
 - 🔍 **Function-level detail.** Each call keeps its arguments, return value, inferred TypeScript type, thrown error and log lines.
 - 🧩 **Drop-in.** One `init()` plus a middleware. NestJS, Express and TypeORM are instrumented automatically.
@@ -50,7 +51,7 @@ Waterfall and flame graph for every request, with an inspector for each call's i
 <td width="50%" valign="top">
 
 **🌐 Cross-service tracing**<br>
-Expand a downstream API's call tree right under the outgoing call. Services without StackLens still show the full request and response, with a clear "call graph not available" note.
+Expand a downstream API's call tree right under the outgoing call. Services without Rhizel still show the full request and response, with a clear "call graph not available" note.
 
 </td>
 </tr>
@@ -100,19 +101,19 @@ Project, application, environment, user and a CloudWatch-style time picker. All 
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.png">
-  <img src="docs/images/overview-light.png" alt="The StackLens overview: request, throughput, error-rate and p95 latency cards with charts, and the sidebar with Observability and Reliability sections." width="100%">
+  <img src="docs/images/overview-light.png" alt="The Rhizel overview: request, throughput, error-rate and p95 latency cards with charts, and the sidebar with Observability and Reliability sections." width="100%">
 </picture>
 
 ## Quick start
 
 > [!NOTE]
-> StackLens isn't published to npm or PyPI yet. Run the server from source or as a Docker image you build locally, and install the SDKs from the repo.
+> Rhizel isn't published to npm or PyPI yet. Run the server from source or as a Docker image you build locally, and install the SDKs from the repo.
 
 **1. Run the server**
 
 ```bash
-git clone https://github.com/anjanirathamsetti/stacklens.git
-cd stacklens
+git clone https://github.com/anjanirathamsetti/rhizel.git
+cd rhizel
 npm install
 npm run dev                      # http://localhost:4300 (embedded database, hot reload)
 ```
@@ -130,8 +131,8 @@ Open http://localhost:4300 and create the admin account. Add teammates later in 
 Until the SDKs are published, install them from the repo. Node.js:
 
 ```bash
-npm run build:packages                                  # in the stacklens repo
-npm install /path/to/stacklens/sdks/node-tracer         # in your API
+npm run build:packages                                  # in the rhizel repo
+npm install /path/to/rhizel/sdks/node-tracer         # in your API
 ```
 
 <details open>
@@ -139,14 +140,14 @@ npm install /path/to/stacklens/sdks/node-tracer         # in your API
 
 ```ts
 // main.ts
-import { stacklens } from '@stacklens/node-tracer';
+import { rhizel } from '@rhizel/node-tracer';
 import * as typeorm from 'typeorm';
 
-stacklens.init({ application: 'billing-api', project: 'payments' });
-stacklens.instrumentTypeORM(typeorm);
+rhizel.init({ application: 'billing-api', project: 'payments' });
+rhizel.instrumentTypeORM(typeorm);
 
 const app = await NestFactory.create(AppModule);
-stacklens.instrumentNest(app); // before app.listen()
+rhizel.instrumentNest(app); // before app.listen()
 await app.listen(3000);
 ```
 
@@ -157,12 +158,12 @@ await app.listen(3000);
 
 ```js
 // index.js
-const { stacklens } = require('@stacklens/node-tracer');
-stacklens.init({ application: 'orders-api', project: 'storefront' });
-stacklens.autoInstrument({ include: [__dirname + '/src/'] }); // before requiring app code
+const { rhizel } = require('@rhizel/node-tracer');
+rhizel.init({ application: 'orders-api', project: 'storefront' });
+rhizel.autoInstrument({ include: [__dirname + '/src/'] }); // before requiring app code
 
 const app = express();
-app.use(stacklens.express());
+app.use(rhizel.express());
 ```
 
 </details>
@@ -171,23 +172,23 @@ app.use(stacklens.express());
 <summary><b>Python: FastAPI + SQLAlchemy (Flask, Django and Celery too)</b></summary>
 
 ```bash
-pip install -e /path/to/stacklens/sdks/python-tracer   # Python 3.9+, no dependencies of its own
+pip install -e /path/to/rhizel/sdks/python-tracer   # Python 3.9+, no dependencies of its own
 ```
 
 ```python
 # main.py
-import stacklens
-from stacklens.integrations.fastapi import instrument_fastapi
-from stacklens.integrations.sqlalchemy import instrument_sqlalchemy
+import rhizel
+from rhizel.integrations.fastapi import instrument_fastapi
+from rhizel.integrations.sqlalchemy import instrument_sqlalchemy
 
-stacklens.init(application="catalog-api", project="storefront")
+rhizel.init(application="catalog-api", project="storefront")
 instrument_sqlalchemy()
-stacklens.instrument_module(services)   # every class and function in your modules
+rhizel.instrument_module(services)   # every class and function in your modules
 app = FastAPI()
 instrument_fastapi(app)
 ```
 
-See the [Python SDK reference](sdks/python-tracer/README.md) for Flask, Django, Celery, `@stacklens.traced` and the options.
+See the [Python SDK reference](sdks/python-tracer/README.md) for Flask, Django, Celery, `@rhizel.traced` and the options.
 
 </details>
 
@@ -195,9 +196,9 @@ See the [Python SDK reference](sdks/python-tracer/README.md) for Flask, Django, 
 <summary><b>Jobs, scripts and manual instrumentation</b></summary>
 
 ```ts
-await stacklens.trace('nightly-invoices', () => invoices.runAll()); // a root trace outside HTTP
-stacklens.instrumentClass(PricingEngine);                            // every instance is traced
-const tax = stacklens.wrap(computeTax, 'Tax.compute');               // one function
+await rhizel.trace('nightly-invoices', () => invoices.runAll()); // a root trace outside HTTP
+rhizel.instrumentClass(PricingEngine);                            // every instance is traced
+const tax = rhizel.wrap(computeTax, 'Tax.compute');               // one function
 ```
 
 </details>
@@ -217,7 +218,7 @@ flowchart LR
     end
     app1 -- "POST /api/ingest" --> S
     app2 -- "POST /api/ingest" --> S
-    S["StackLens server<br/>collector + UI"] --> DB[(PostgreSQL)]
+    S["Rhizel server<br/>collector + UI"] --> DB[(PostgreSQL)]
 ```
 
 1. The SDK wraps your controllers, services, repositories and SQL calls. Each request runs inside an `AsyncLocalStorage` context (Python: `contextvars`), so every call knows its parent.
@@ -229,16 +230,16 @@ Overhead on the Express example: a few microseconds per instrumented call, about
 
 ## Cross-service tracing
 
-When an instrumented API calls another one over HTTP, the outgoing call becomes a span. If the callee also runs StackLens, its call tree is linked under that span.
+When an instrumented API calls another one over HTTP, the outgoing call becomes a span. If the callee also runs Rhizel, its call tree is linked under that span.
 
 | Callee | What you see |
 |---|---|
-| Runs StackLens, same server | The callee's call tree expands inline, with an **Open trace** link and a "Called by …" banner on the callee's trace |
-| Runs StackLens, other server | The callee's trace id and status |
-| No StackLens (third-party APIs, legacy services) | "Call graph not available", plus the full request and response as the caller sent and received them |
+| Runs Rhizel, same server | The callee's call tree expands inline, with an **Open trace** link and a "Called by …" banner on the callee's trace |
+| Runs Rhizel, other server | The callee's trace id and status |
+| No Rhizel (third-party APIs, legacy services) | "Call graph not available", plus the full request and response as the caller sent and received them |
 
 ```ts
-stacklens.init({
+rhizel.init({
   application: 'orders-api',
   propagateTo: ['billing.internal', /\.svc\.local$/], // keep traceparent away from third-party APIs
 });
@@ -253,14 +254,14 @@ The traces list marks requests that call other services (`↗ 3 · 2 traced`), a
 
 ## Configuration
 
-The server reads environment variables (or `stacklens/frontend/.env.local`). The most useful ones:
+The server reads environment variables (or `rhizel/frontend/.env.local`). The most useful ones:
 
 | Variable | Default | |
 |---|---|---|
 | `DATABASE_URL` | embedded PostgreSQL | PostgreSQL 14+ connection string (recommended for teams and production) |
-| `STACKLENS_DATA_DIR` | `~/.stacklens/data` | Embedded database folder |
-| `STACKLENS_RETENTION_DAYS` | `30` | Delete request summaries older than this |
-| `STACKLENS_ADMIN_EMAIL` / `STACKLENS_ADMIN_PASSWORD` | – | Create the first admin at startup |
+| `RHIZEL_DATA_DIR` | `~/.rhizel/data` | Embedded database folder |
+| `RHIZEL_RETENTION_DAYS` | `30` | Delete request summaries older than this |
+| `RHIZEL_ADMIN_EMAIL` / `RHIZEL_ADMIN_PASSWORD` | – | Create the first admin at startup |
 | `SERVICENOW_INSTANCE` / `SERVICENOW_*` | – | Real ServiceNow incidents instead of local mode |
 
 SDK options (`application`, `endpoint`, `apiKey`, capture limits, redaction, `propagateTo`, …) are in the SDK references for [Node.js](sdks/node-tracer/README.md#options) and [Python](sdks/python-tracer/README.md#options) (same names in snake_case). Everything else is in [deployment and configuration](docs/deployment.md).
@@ -268,15 +269,15 @@ SDK options (`application`, `endpoint`, `apiKey`, capture limits, redaction, `pr
 ## Repository layout
 
 ```
-stacklens/
+rhizel/
   frontend/          Next.js UI and the server entry point
   backend/           framework-agnostic server core: HTTP handlers, auth, db, repositories, services
 packages/
-  contract/          @stacklens/types – wire contract: TS types + trace.schema.json
+  contract/          @rhizel/types – wire contract: TS types + trace.schema.json
   shared/            helpers shared by frontend and backend
 sdks/
-  node-tracer/       @stacklens/node-tracer – the Node.js SDK
-  python-tracer/     stacklens-python-tracer – the Python SDK
+  node-tracer/       @rhizel/node-tracer – the Node.js SDK
+  python-tracer/     rhizel-python-tracer – the Python SDK
   conformance/       language-neutral scenarios every SDK must pass
 examples/node/       express-basic · nestjs-typeorm · shipping-service (demo apps)
 examples/python/     fastapi-catalog · flask-inventory · celery-worker (demo apps)
@@ -321,7 +322,7 @@ npm run seed                 # heavy sample traces (deep trees, loops, recursion
 
 | | |
 |---|---|
-| [Node.js SDK](sdks/node-tracer/README.md) · [Python SDK](sdks/python-tracer/README.md) | Setup, API and options for `@stacklens/node-tracer` and `stacklens-python-tracer` |
+| [Node.js SDK](sdks/node-tracer/README.md) · [Python SDK](sdks/python-tracer/README.md) | Setup, API and options for `@rhizel/node-tracer` and `rhizel-python-tracer` |
 | [Cross-service tracing](docs/cross-service-tracing.md) | How linking works, plus a three-service demo |
 | [Architecture and performance](docs/architecture.md) | How the SDK and server fit together, and the overhead |
 | [Deployment and configuration](docs/deployment.md) | Docker, PostgreSQL, all environment variables |

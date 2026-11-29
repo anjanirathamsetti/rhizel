@@ -4,8 +4,8 @@ celery = pytest.importorskip("celery")
 from celery import Celery  # noqa: E402
 from celery.contrib.testing.worker import start_worker  # noqa: E402
 
-import stacklens  # noqa: E402
-from stacklens.integrations.celery import instrument_celery  # noqa: E402
+import rhizel  # noqa: E402
+from rhizel.integrations.celery import instrument_celery  # noqa: E402
 from conftest import assert_valid_trace, span  # noqa: E402
 
 app = Celery("billing", broker="memory://", backend="cache+memory://")
@@ -17,7 +17,7 @@ class ReceiptService:
         return f"Receipt #{order_id}: {total:.2f}"
 
 
-stacklens.instrument_class(ReceiptService)
+rhizel.instrument_class(ReceiptService)
 
 
 @app.task(name="billing.tasks.send_receipt")
@@ -54,7 +54,7 @@ def worker():
 
 
 def test_task_trace_is_linked_to_the_enqueueing_call(captured, worker):
-    with stacklens.trace("checkout"):
+    with rhizel.trace("checkout"):
         res = send_receipt.delay(42, 99.5, email="ada@shop.test")
     assert res.get(timeout=10)["sent"] is True
     task = wait_for_trace(captured, "billing.tasks.send_receipt")
@@ -84,7 +84,7 @@ def test_failing_bound_task(captured, worker):
 
 
 def test_eager_task_inside_a_trace_is_a_child_span(captured):
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         send_receipt.apply(args=(1, 2.0))
     t = captured.one("job")
     assert span(t, "test_celery.send_receipt")["parentId"] == t["spans"][0]["id"]

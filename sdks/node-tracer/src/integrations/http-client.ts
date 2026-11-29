@@ -23,12 +23,12 @@ import type { SpanRecord } from '../types';
  */
 
 /** Response header an instrumented callee sets to its own trace id (see the Express middleware). */
-export const TRACE_ID_HEADER = 'x-stacklens-trace-id';
+export const TRACE_ID_HEADER = 'x-rhizel-trace-id';
 /** Bodies beyond this many bytes are not kept (the serializer trims further to `maxStringLength`). */
 const MAX_BODY_BYTES = 64 * 1024;
 const TEXTUAL = /json|text|xml|x-www-form-urlencoded|graphql|javascript/i;
 
-const kPatched = Symbol.for('stacklens.httpClient.patched');
+const kPatched = Symbol.for('rhizel.httpClient.patched');
 
 interface Target {
   method: string;
@@ -60,7 +60,7 @@ function currentContext(): TraceContext | undefined {
   return ctx;
 }
 
-/** Requests to the StackLens collector itself are never traced. */
+/** Requests to the Rhizel collector itself are never traced. */
 function isCollector(url: URL): boolean {
   try {
     const c = new URL(tracer.opts.endpoint);
@@ -244,7 +244,7 @@ function guard(what: string, fn: () => void): void {
   try {
     fn();
   } catch (e) {
-    if (tracer.opts.debug) originalConsole.warn(`[stacklens] outgoing-call instrumentation failed (${what}):`, (e as Error)?.message);
+    if (tracer.opts.debug) originalConsole.warn(`[rhizel] outgoing-call instrumentation failed (${what}):`, (e as Error)?.message);
   }
 }
 
@@ -283,7 +283,7 @@ function hasHeader(headers: unknown, name: string): boolean {
 }
 
 function wrapRequest(orig: (...args: any[]) => http.ClientRequest, defaultProtocol: string) {
-  return function stacklensRequest(this: unknown, ...args: any[]): http.ClientRequest {
+  return function rhizelRequest(this: unknown, ...args: any[]): http.ClientRequest {
     const ctx = currentContext();
     if (!ctx) return orig.apply(this, args);
     let call: Outgoing | undefined;
@@ -412,7 +412,7 @@ function fetchBody(body: unknown, headers: Headers): unknown {
 }
 
 export function wrapFetch(orig: typeof fetch): typeof fetch {
-  return function stacklensFetch(this: unknown, input: any, init?: RequestInit) {
+  return function rhizelFetch(this: unknown, input: any, init?: RequestInit) {
     const ctx = currentContext();
     if (!ctx) return orig.call(this, input, init);
     let call: Outgoing | undefined;
@@ -555,7 +555,7 @@ function captureFetchBody(res: Response, call: Outgoing, span: SpanRecord): void
 let installed = false;
 
 /**
- * Patch `http`, `https` and the global `fetch`. Idempotent; called by `stacklens.init()`.
+ * Patch `http`, `https` and the global `fetch`. Idempotent; called by `rhizel.init()`.
  * Code that grabbed a reference to `http.request` / `fetch` before this ran is not covered.
  */
 export function instrumentHttpClient(): void {

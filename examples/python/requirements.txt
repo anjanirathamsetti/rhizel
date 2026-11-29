@@ -1,4 +1,4 @@
-# Example apps for the StackLens Python SDK. From the repo root:
+# Example apps for the Rhizel Python SDK. From the repo root:
 #   python3 -m venv examples/python/.venv
 #   examples/python/.venv/bin/pip install -r examples/python/requirements.txt
 # (paths are relative to where pip runs: the repo root)

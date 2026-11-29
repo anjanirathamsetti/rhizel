@@ -3,13 +3,13 @@ requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "stacklens-python-tracer"
+name = "rhizel-python-tracer"
 version = "0.1.0"
-description = "Function-level call-tree tracing for Python backends: every call's arguments, return values, errors, logs and SQL, sent to StackLens."
+description = "Function-level call-tree tracing for Python backends: every call's arguments, return values, errors, logs and SQL, sent to Rhizel."
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.9"
-authors = [{ name = "StackLens contributors" }]
+authors = [{ name = "Rhizel contributors" }]
 keywords = ["tracing", "observability", "apm", "fastapi", "django", "flask", "sqlalchemy", "celery"]
 classifiers = [
   "Programming Language :: Python :: 3",
@@ -47,14 +47,14 @@ test = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/anjanirathamsetti/stacklens"
-Source = "https://github.com/anjanirathamsetti/stacklens/tree/main/sdks/python-tracer"
+Homepage = "https://github.com/anjanirathamsetti/rhizel"
+Source = "https://github.com/anjanirathamsetti/rhizel/tree/main/sdks/python-tracer"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-stacklens = ["py.typed"]
+rhizel = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

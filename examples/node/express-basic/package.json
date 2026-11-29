@@ -1,5 +1,5 @@
 {
-  "name": "@stacklens-examples/express-basic",
+  "name": "@rhizel-examples/express-basic",
   "private": true,
   "version": "0.1.0",
   "main": "index.js",
@@ -7,7 +7,7 @@
     "start": "node index.js"
   },
   "dependencies": {
-    "@stacklens/node-tracer": "0.1.0",
+    "@rhizel/node-tracer": "0.1.0",
     "axios": "^1.21.1",
     "express": "^4.21.2"
   },

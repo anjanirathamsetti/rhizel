@@ -1,7 +1,7 @@
 /**
  * Helpers shared by the serializers.
  *
- * Serialized values are JSON the StackLens UI knows how to render.
+ * Serialized values are JSON the Rhizel UI knows how to render.
  * Special values are encoded as objects with a `$t` marker:
  *   { $t: 'undefined' } | { $t: 'fn', name } | { $t: 'circular' } | { $t: 'Date', v }
  *   { $t: 'Buffer', length } | { $t: 'Error', name, message, stack } | { $t: 'more', count }

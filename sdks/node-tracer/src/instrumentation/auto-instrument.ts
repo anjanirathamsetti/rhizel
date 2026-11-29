@@ -33,19 +33,19 @@ function labelFromFile(file: string) {
  * Call this at the very top of your entry file, **before** requiring your app code:
  *
  * ```js
- * require('@stacklens/node-tracer').stacklens.autoInstrument({ include: ['/src/'] });
+ * require('@rhizel/node-tracer').rhizel.autoInstrument({ include: ['/src/'] });
  * const app = require('./src/app');
  * ```
  *
  * Every function, class and object exported by a matching module is wrapped.
  * Note: calls between functions *inside* the same file that don't go through
- * `module.exports` / `this` can't be intercepted – export them or use `stacklens.wrap`.
+ * `module.exports` / `this` can't be intercepted – export them or use `rhizel.wrap`.
  */
 export function autoInstrument(opts: AutoInstrumentOptions = {}) {
   if (installed) return;
   installed = true;
   const include = opts.include ?? [path.join(process.cwd(), 'src') + path.sep];
-  const exclude = [/node_modules/, /@stacklens/, ...(opts.exclude ?? [])];
+  const exclude = [/node_modules/, /@rhizel/, ...(opts.exclude ?? [])];
 
   const M = Module as any;
   const origLoad = M._load;
@@ -91,7 +91,7 @@ export function autoInstrument(opts: AutoInstrumentOptions = {}) {
       }
       instrument(exp, { name: label, kind: kindFromName(label) });
     } catch (e) {
-      if (tracer.opts.debug) console.warn(`[stacklens] failed to instrument ${filename}`, e);
+      if (tracer.opts.debug) console.warn(`[rhizel] failed to instrument ${filename}`, e);
     }
     return exp;
   };

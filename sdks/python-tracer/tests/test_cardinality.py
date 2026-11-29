@@ -1,6 +1,6 @@
 import pytest
 
-import stacklens
+import rhizel
 from conftest import assert_valid_trace, configure, span, spans_by_name
 
 
@@ -35,12 +35,12 @@ class Batch:
         return self.h.lookup(i)
 
 
-stacklens.instrument_class(Helper)
-stacklens.instrument_class(Batch)
+rhizel.instrument_class(Helper)
+rhizel.instrument_class(Batch)
 
 
 def test_repeated_calls_are_collapsed(captured):
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         Batch().run(1000)
     t = captured.one()
     assert_valid_trace(t)
@@ -60,7 +60,7 @@ def test_repeated_calls_are_collapsed(captured):
 
 
 def test_children_of_collapsed_calls_collapse_under_the_aggregate(captured):
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         Batch().nested()
     t = captured.one()
     agg = next(s for s in spans_by_name(t, "Batch.inner") if "collapsed" in s)
@@ -71,14 +71,14 @@ def test_children_of_collapsed_calls_collapse_under_the_aggregate(captured):
 
 def test_collapsing_can_be_disabled():
     cap = configure(max_repeated_calls=0)
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         Batch().nested()
     assert len(spans_by_name(cap.one(), "Batch.inner")) == 30
 
 
 def test_max_spans_per_trace_truncates():
     cap = configure(max_spans_per_trace=5, max_repeated_calls=0)
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         Batch().nested()
     t = cap.one()
     assert len(t["spans"]) == 5 and t["truncated"] is True and t["droppedSpans"] > 0
@@ -88,11 +88,11 @@ def test_max_spans_per_trace_truncates():
 def test_max_capture_bytes_drops_values_but_keeps_timing():
     cap = configure(max_capture_bytes=200, max_repeated_calls=0)
 
-    @stacklens.traced
+    @rhizel.traced
     def echo(payload):
         return payload
 
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         for _ in range(5):
             echo("x" * 100)
     t = cap.one()
@@ -105,12 +105,12 @@ def test_max_capture_bytes_drops_values_but_keeps_timing():
 def test_max_logs_per_span():
     cap = configure(max_logs_per_span=3)
 
-    @stacklens.traced
+    @rhizel.traced
     def noisy():
         for i in range(10):
-            stacklens.log(f"line {i}")
+            rhizel.log(f"line {i}")
 
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         noisy()
     s = span(cap.one(), "test_cardinality.noisy")
     assert len(s["logs"]) == 3 and s["droppedLogs"] == 7
@@ -121,30 +121,30 @@ def test_spans_after_export_are_ignored(captured):
 
     leaked = threading.Event()
 
-    @stacklens.traced
+    @rhizel.traced
     def late():
         return 1
 
-    with stacklens.trace("job"):
-        ctx = stacklens._context.current.get()
-    stacklens.flush()
-    token = stacklens._context.current.set(ctx)
+    with rhizel.trace("job"):
+        ctx = rhizel._context.current.get()
+    rhizel.flush()
+    token = rhizel._context.current.set(ctx)
     try:
         late()
         leaked.set()
     finally:
-        stacklens._context.current.reset(token)
+        rhizel._context.current.reset(token)
     t = captured.one()
     assert leaked.is_set() and not spans_by_name(t, "test_cardinality.late")
 
 
 @pytest.mark.parametrize("n", [1, 10, 11])
 def test_boundary_of_repeat_limit(captured, n):
-    @stacklens.traced
+    @rhizel.traced
     def f(i):
         return i
 
-    with stacklens.trace("job"):
+    with rhizel.trace("job"):
         for i in range(n):
             f(i)
     t = captured.one()

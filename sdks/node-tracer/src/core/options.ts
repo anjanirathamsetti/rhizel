@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DEFAULT_SERVER_PORT, INGEST_PATH } from '@stacklens/types';
-import type { StackLensOptions, TraceRecord } from '../types';
+import { DEFAULT_SERVER_PORT, INGEST_PATH } from '@rhizel/types';
+import type { RhizelOptions, TraceRecord } from '../types';
 
 type Pattern = string | RegExp;
 
@@ -23,10 +23,7 @@ export const DEFAULT_IGNORE_PATHS: Pattern[] = [/\/favicon\.ico$/, /^\/health/];
 
 /** Fully resolved options – every field has a value. */
 export interface ResolvedOptions extends Required<
-  Omit<
-    StackLensOptions,
-    'exporter' | 'redactKeys' | 'ignorePaths' | 'ignoreMethods' | 'serviceName' | 'getUserId' | 'apiKey' | 'propagateTo'
-  >
+  Omit<RhizelOptions, 'exporter' | 'redactKeys' | 'ignorePaths' | 'ignoreMethods' | 'serviceName' | 'getUserId' | 'apiKey' | 'propagateTo'>
 > {
   /** `undefined` = propagate to every host */
   propagateTo?: Pattern[];
@@ -85,15 +82,15 @@ function envFlag(value: string | undefined): boolean | undefined {
 }
 
 /** Merge user options with environment variables and defaults. */
-export function resolveOptions(o: StackLensOptions, env: NodeJS.ProcessEnv = process.env): ResolvedOptions {
+export function resolveOptions(o: RhizelOptions, env: NodeJS.ProcessEnv = process.env): ResolvedOptions {
   return {
-    application: o.application ?? o.serviceName ?? env.STACKLENS_APP ?? env.STACKLENS_SERVICE ?? defaultApplicationName(),
-    project: o.project ?? env.STACKLENS_PROJECT ?? 'default',
-    environment: o.environment ?? env.STACKLENS_ENV ?? env.NODE_ENV ?? 'development',
+    application: o.application ?? o.serviceName ?? env.RHIZEL_APP ?? env.RHIZEL_SERVICE ?? defaultApplicationName(),
+    project: o.project ?? env.RHIZEL_PROJECT ?? 'default',
+    environment: o.environment ?? env.RHIZEL_ENV ?? env.NODE_ENV ?? 'development',
     getUserId: o.getUserId ?? defaultUserId,
-    endpoint: o.endpoint ?? env.STACKLENS_ENDPOINT ?? `http://localhost:${DEFAULT_SERVER_PORT}${INGEST_PATH}`,
-    apiKey: o.apiKey ?? (env.STACKLENS_API_KEY || undefined),
-    enabled: o.enabled ?? envFlag(env.STACKLENS_ENABLED) ?? true,
+    endpoint: o.endpoint ?? env.RHIZEL_ENDPOINT ?? `http://localhost:${DEFAULT_SERVER_PORT}${INGEST_PATH}`,
+    apiKey: o.apiKey ?? (env.RHIZEL_API_KEY || undefined),
+    enabled: o.enabled ?? envFlag(env.RHIZEL_ENABLED) ?? true,
     sampleRate: o.sampleRate ?? 1,
     captureArgs: o.captureArgs ?? true,
     captureResults: o.captureResults ?? true,
@@ -110,8 +107,8 @@ export function resolveOptions(o: StackLensOptions, env: NodeJS.ProcessEnv = pro
     redactKeys: o.redactKeys ?? DEFAULT_REDACT_KEYS,
     ignorePaths: o.ignorePaths ?? DEFAULT_IGNORE_PATHS,
     ignoreMethods: o.ignoreMethods ?? [],
-    captureOutbound: o.captureOutbound ?? envFlag(env.STACKLENS_CAPTURE_OUTBOUND) ?? true,
-    propagate: o.propagate ?? envFlag(env.STACKLENS_PROPAGATE) ?? true,
+    captureOutbound: o.captureOutbound ?? envFlag(env.RHIZEL_CAPTURE_OUTBOUND) ?? true,
+    propagate: o.propagate ?? envFlag(env.RHIZEL_PROPAGATE) ?? true,
     propagateTo: o.propagateTo,
     settleMs: o.settleMs ?? 30,
     debug: o.debug ?? true,

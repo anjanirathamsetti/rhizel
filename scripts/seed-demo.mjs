@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Realistic demo data for exploring StackLens without running any apps.
+ * Realistic demo data for exploring Rhizel without running any apps.
  *
  *   node scripts/seed-demo.mjs                       # ~6,000 requests over 7 days → http://localhost:4300
  *   node scripts/seed-demo.mjs --requests 20000 --days 14 --endpoint http://localhost:4310/api/ingest
- *   STACKLENS_API_KEY=slk_… node scripts/seed-demo.mjs   # when the server requires an ingest key
+ *   RHIZEL_API_KEY=rzl_… node scripts/seed-demo.mjs   # when the server requires an ingest key
  *
  * Builds traces in the wire format (packages/contract) and POSTs them to /api/ingest:
  * 10 applications in 3 projects (storefront, payments, logistics), production + staging, ~2,000 users
@@ -26,8 +26,8 @@ if (args.includes('--help')) {
 }
 const REQUESTS = Number(opt('requests', 6000));
 const DAYS = Number(opt('days', 7));
-const ENDPOINT = opt('endpoint', process.env.STACKLENS_ENDPOINT ?? 'http://localhost:4300/api/ingest');
-const API_KEY = process.env.STACKLENS_API_KEY;
+const ENDPOINT = opt('endpoint', process.env.RHIZEL_ENDPOINT ?? 'http://localhost:4300/api/ingest');
+const API_KEY = process.env.RHIZEL_API_KEY;
 
 /* ------------------------------- randomness ------------------------------- */
 
@@ -280,7 +280,7 @@ function outbound(ctx, node, caller, t0) {
   } else {
     propagated = true;
     headers.traceparent = `00-${ctx.id}-${span.id}-01`;
-    headers.tracestate = `stacklens=${ctx.app}`;
+    headers.tracestate = `rhizel=${ctx.app}`;
     const child = request(o.app, o.route, {
       start: ctx.base + start + ms(0.5, 0.3),
       user: ctx.user,
@@ -292,7 +292,7 @@ function outbound(ctx, node, caller, t0) {
       fault: ctx.fault,
     });
     statusCode = child.http.statusCode;
-    resHeaders = { 'content-type': 'application/json', 'x-stacklens-trace-id': child.id };
+    resHeaders = { 'content-type': 'application/json', 'x-rhizel-trace-id': child.id };
     body = child.http.response?.body;
     dur = child.duration + ms(1.2, 0.4);
     childId = child.id;
