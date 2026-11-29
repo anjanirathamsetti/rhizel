@@ -388,15 +388,15 @@ export function AppSidebar() {
               className="group relative grid size-9 place-items-center rounded-lg cursor-pointer"
               aria-label="Expand sidebar"
             >
-              <LogoMark className="size-8 transition-opacity group-hover:opacity-0" />
+              <LogoMark crisp={false} className="size-6 transition-opacity group-hover:opacity-0" />
               <PanelLeftOpen className="absolute size-4 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
             </button>
           </Tooltip>
         ) : (
           <>
             <Link href="/overview" className="flex min-w-0 items-center gap-2.5" aria-label="Rhizel home">
-              <LogoMark className="size-8" />
-              <Wordmark className="truncate text-[19px]" />
+              <LogoMark crisp={false} className="size-6" />
+              <Wordmark className="truncate text-[17px]" />
             </Link>
             <Tooltip content="Collapse sidebar (⌘B)" side="right">
               <button

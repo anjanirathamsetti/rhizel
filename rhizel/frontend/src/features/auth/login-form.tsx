@@ -48,7 +48,7 @@ export function LoginForm() {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@company.com"
-            className="h-9"
+            className="h-10"
           />
         </FormField>
         <FormField label="Password">

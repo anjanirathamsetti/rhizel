@@ -26,11 +26,15 @@ const INK_RECTS: [number, number, number, number][] = [
   [11, 11, 2, 2],
 ];
 
-export function LogoMark({ className, title }: { className?: string; title?: string }) {
+/**
+ * `crisp` snaps edges to whole pixels; use it at 16/32/48 px. At other sizes (e.g. 24 px) leave it
+ * off so the grid units, which fall on half pixels, render evenly.
+ */
+export function LogoMark({ className, title, crisp = true }: { className?: string; title?: string; crisp?: boolean }) {
   return (
     <svg
       viewBox="0 0 16 16"
-      shapeRendering="crispEdges"
+      shapeRendering={crisp ? 'crispEdges' : 'geometricPrecision'}
       className={cn('shrink-0', className)}
       role={title ? 'img' : undefined}
       aria-hidden={title ? undefined : true}

@@ -48,10 +48,10 @@ export function WelcomeForm({ minPasswordLength }: { minPasswordLength: number }
       <form onSubmit={submit} className="space-y-4">
         <FormError message={error} />
         <FormField label="Your name">
-          <Input autoFocus required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className="h-9" />
+          <Input autoFocus required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} className="h-10" />
         </FormField>
         <FormField label="Email" hint="You'll use this to sign in">
-          <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-9" />
+          <Input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} className="h-10" />
         </FormField>
         <FormField
           label="Password"

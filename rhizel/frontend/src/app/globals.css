@@ -253,3 +253,41 @@
 .print-table td {
   overflow-wrap: anywhere;
 }
+
+/* ------------------------------------------------------------------ */
+/* Sign-in background (features/auth/auth-background.tsx): a faint grid */
+/* where a few small squares light up and fade. Still for reduced motion. */
+/* ------------------------------------------------------------------ */
+
+.rz-blip {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rz-blip {
+    animation: rz-blip 7s ease-in-out infinite;
+  }
+  .rz-form-in {
+    animation: rz-rise 500ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rz-blip {
+    opacity: 0.35;
+  }
+}
+@keyframes rz-blip {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  45%,
+  55% {
+    opacity: 1;
+  }
+}
+@keyframes rz-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

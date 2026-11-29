@@ -2,11 +2,10 @@
 import { useState } from 'react';
 import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
-/** Card + form scaffolding shared by the login, first-run and change-password pages. */
+/** Heading + form scaffolding shared by the login, first-run and change-password pages. */
 export function AuthCard({
   title,
   description,
@@ -19,14 +18,12 @@ export function AuthCard({
   footer?: React.ReactNode;
 }) {
   return (
-    <Card className="overflow-hidden shadow-lg">
-      <div className="px-6 pb-2 pt-6">
-        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
-      </div>
-      <div className="px-6 pb-6 pt-3">{children}</div>
-      {footer && <div className="border-t bg-muted/30 px-6 py-3 text-center text-xs text-muted-foreground">{footer}</div>}
-    </Card>
+    <section>
+      <h1 className="text-2xl font-semibold tracking-[-0.03em]">{title}</h1>
+      {description && <p className="mt-1.5 text-sm text-muted-foreground">{description}</p>}
+      <div className="mt-7">{children}</div>
+      {footer && <p className="mt-6 border-t pt-4 text-xs text-muted-foreground">{footer}</p>}
+    </section>
   );
 }
 
@@ -63,7 +60,7 @@ export function PasswordInput(props: React.InputHTMLAttributes<HTMLInputElement>
   const [show, setShow] = useState(false);
   return (
     <div className="relative">
-      <Input {...props} type={show ? 'text' : 'password'} className={cn('h-9 pr-9', props.className)} />
+      <Input {...props} type={show ? 'text' : 'password'} className={cn('h-10 pr-9', props.className)} />
       <button
         type="button"
         tabIndex={-1}
@@ -92,7 +89,7 @@ export function FormError({ message }: { message: string }) {
 
 export function SubmitButton({ busy, children, disabled }: { busy: boolean; children: React.ReactNode; disabled?: boolean }) {
   return (
-    <Button type="submit" className="h-9 w-full" disabled={busy || disabled}>
+    <Button type="submit" className="h-10 w-full" disabled={busy || disabled}>
       {busy && <Loader2 className="animate-spin" />}
       {children}
     </Button>
