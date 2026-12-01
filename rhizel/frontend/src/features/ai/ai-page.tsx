@@ -159,7 +159,7 @@ function AiInner() {
         </Badge>
       </PageHeader>
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-5xl space-y-4 p-6">
+        <div className="mx-auto w-full max-w-[76rem] space-y-6 px-6 py-8">
           {/* Hero */}
           <Card className="overflow-hidden">
             <div className="grid gap-6 bg-gradient-to-br from-violet-500/[0.06] via-transparent to-viz/[0.05] p-6 md:grid-cols-[1fr_280px]">
