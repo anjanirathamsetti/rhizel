@@ -105,6 +105,7 @@ export function resolveOptions(o: RhizelOptions, env: NodeJS.ProcessEnv = proces
     maxArrayLength: o.maxArrayLength ?? 30,
     maxObjectKeys: o.maxObjectKeys ?? 50,
     redactKeys: o.redactKeys ?? DEFAULT_REDACT_KEYS,
+    redactValues: o.redactValues ?? true,
     ignorePaths: o.ignorePaths ?? DEFAULT_IGNORE_PATHS,
     ignoreMethods: o.ignoreMethods ?? [],
     captureOutbound: o.captureOutbound ?? envFlag(env.RHIZEL_CAPTURE_OUTBOUND) ?? true,

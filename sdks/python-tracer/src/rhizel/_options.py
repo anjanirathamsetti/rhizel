@@ -137,6 +137,8 @@ class Options:
     max_array_length: int = 30
     max_object_keys: int = 50
     redact_keys: List[PatternLike] = field(default_factory=lambda: list(DEFAULT_REDACT_KEYS))
+    #: mask secret-shaped values (Bearer/Basic credentials, JWTs, known key formats, token=… pairs) in any captured string
+    redact_values: bool = True
     ignore_paths: List[PatternLike] = field(default_factory=lambda: list(DEFAULT_IGNORE_PATHS))
     ignore_methods: List[PatternLike] = field(default_factory=list)
     capture_outbound: bool = True
@@ -176,6 +178,7 @@ _CAMEL = {
     "maxArrayLength": "max_array_length",
     "maxObjectKeys": "max_object_keys",
     "redactKeys": "redact_keys",
+    "redactValues": "redact_values",
     "ignorePaths": "ignore_paths",
     "ignoreMethods": "ignore_methods",
     "captureOutbound": "capture_outbound",

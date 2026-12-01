@@ -9,10 +9,12 @@ export function serialize(value: unknown, limits: SerializeLimits): unknown {
 
   const walk = (v: unknown, depth: number): unknown => {
     switch (typeof v) {
-      case 'string':
-        return v.length > limits.maxStringLength
-          ? v.slice(0, limits.maxStringLength) + `… (+${v.length - limits.maxStringLength} chars)`
-          : v;
+      case 'string': {
+        const s = limits.scrub(v);
+        return s.length > limits.maxStringLength
+          ? s.slice(0, limits.maxStringLength) + `… (+${s.length - limits.maxStringLength} chars)`
+          : s;
+      }
       case 'number':
         return Number.isFinite(v) ? v : String(v);
       case 'boolean':
@@ -33,7 +35,7 @@ export function serialize(value: unknown, limits: SerializeLimits): unknown {
     if (obj instanceof Date) return { $t: 'Date', v: isNaN(obj.getTime()) ? 'Invalid Date' : obj.toISOString() };
     if (Buffer.isBuffer(obj)) return { $t: 'Buffer', length: obj.length };
     if (obj instanceof Error) {
-      return { $t: 'Error', name: obj.name, message: obj.message, stack: obj.stack };
+      return { $t: 'Error', name: obj.name, message: limits.scrub(obj.message), stack: obj.stack && limits.scrub(obj.stack) };
     }
     if (obj instanceof Promise) return { $t: 'Promise' };
     if (obj instanceof RegExp) return obj.toString();

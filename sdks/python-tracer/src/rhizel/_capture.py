@@ -73,14 +73,24 @@ HEAVY_NAMES = frozenset(
 
 
 class Limits:
-    __slots__ = ("max_depth", "max_string_length", "max_array_length", "max_object_keys", "redact")
+    __slots__ = ("max_depth", "max_string_length", "max_array_length", "max_object_keys", "redact", "scrub")
 
-    def __init__(self, max_depth: int, max_string_length: int, max_array_length: int, max_object_keys: int, redact: Callable[[str], bool]):
+    def __init__(
+        self,
+        max_depth: int,
+        max_string_length: int,
+        max_array_length: int,
+        max_object_keys: int,
+        redact: Callable[[str], bool],
+        scrub: Callable[[str], str] = lambda s: s,
+    ):
         self.max_depth = max_depth
         self.max_string_length = max_string_length
         self.max_array_length = max_array_length
         self.max_object_keys = max_object_keys
         self.redact = redact
+        #: masks secret-shaped substrings in captured strings (identity when ``redact_values`` is off)
+        self.scrub = scrub
 
 
 def _union(types_: List[str]) -> str:
@@ -179,6 +189,7 @@ def capture(value: Any, limits: Limits, with_type: bool = True) -> Tuple[Any, Op
         t = type(v)
         # --- scalars (fast paths first) ---
         if t is str:
+            v = limits.scrub(v)
             if len(v) > limits.max_string_length:
                 return v[: limits.max_string_length] + f"… (+{len(v) - limits.max_string_length} chars)", "str"
             return v, "str"
@@ -222,7 +233,8 @@ def capture(value: Any, limits: Limits, with_type: bool = True) -> Tuple[Any, Op
         if isinstance(v, BaseException):
             from ._errors import format_stack
 
-            return {"$t": "Error", "name": t.__name__, "message": str(v), "stack": format_stack(v)}, t.__name__
+            stack = format_stack(v)
+            return {"$t": "Error", "name": t.__name__, "message": limits.scrub(str(v)), "stack": stack and limits.scrub(stack)}, t.__name__
         if isinstance(v, type):
             return {"$t": "ref", "name": "class", "summary": v.__name__}, f"type[{v.__name__}]"
         if isinstance(v, types.ModuleType):

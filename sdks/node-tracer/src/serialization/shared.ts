@@ -15,6 +15,8 @@ export interface SerializeLimits {
   maxArrayLength: number;
   maxObjectKeys: number;
   redact: (key: string) => boolean;
+  /** Masks secret-shaped substrings in captured strings (identity when `redactValues` is off). */
+  scrub: (s: string) => string;
 }
 
 /** Constructors whose instances are summarized instead of walked (sockets, DB clients, …). */

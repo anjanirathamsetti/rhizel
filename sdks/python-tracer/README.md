@@ -134,7 +134,8 @@ The Node SDK's options in snake_case (camelCase spellings are accepted too). Env
 | `max_capture_bytes` (per trace) | | `1_000_000` |
 | `max_logs_per_span` | | `50` |
 | `max_depth` · `max_string_length` · `max_array_length` · `max_object_keys` | | `6` · `2000` · `30` · `50` |
-| `redact_keys` (strings match exactly, ignoring case; compiled patterns search) | | password, secret, token, authorization, cookie, set-cookie, api key, cvv, card number, ssn |
+| `redact_keys` (strings match exactly, ignoring case; compiled patterns search) — matched against dict keys **and parameter names** | | password, secret, token, authorization, cookie, set-cookie, api key, cvv, card number, ssn |
+| `redact_values` — masks secret-shaped values in any captured string (`Bearer`/`Basic` credentials, JWTs, known API key formats, `token=…` pairs) in arguments, results, logs and exception messages | | `True` |
 | `ignore_paths` | | `/favicon.ico`, `/health…` |
 | `ignore_methods` | | none |
 | `capture_outbound` | `RHIZEL_CAPTURE_OUTBOUND` | `True` |

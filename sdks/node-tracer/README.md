@@ -59,7 +59,8 @@ app.use(rhizel.express());
 | `sampleRate` | `1` | |
 | `captureArgs` / `captureResults` / `inferTypes` / `captureConsole` | `true` | |
 | `getUserId(req)` | `req.user.id`, `req.auth.userId`, `x-user-id` header | |
-| `redactKeys` | password, token, secret, authorization, cookie, apiKey, card, cvv, ssn | |
+| `redactKeys` | password, token, secret, authorization, cookie, apiKey, card, cvv, ssn – matched against object keys **and parameter names** (a `token` argument is redacted even when passed positionally) | |
+| `redactValues` | `true` – masks secret-shaped values in any captured string: `Bearer`/`Basic` credentials, JWTs, known API key formats (`sk-…`, `ghp_…`, `xox…`, `AKIA…`, `rzl_…`), and `token=…`/`password: …` pairs, in arguments, results, logs and error messages | |
 | `ignorePaths` / `ignoreMethods` | `/health*`, `/favicon.ico` | |
 | `maxRepeatedCalls` | `10` (`0` turns collapsing off) | |
 | `maxCaptureBytes` | `1000000` (≈1 MB of captured values per trace) | |

@@ -1,6 +1,7 @@
+import { noScrub, scrubSecrets } from '../serialization/secrets';
 import { performance } from 'node:perf_hooks';
 import { approxSize, capture, inferType, serialize, type SerializeLimits } from '../serialization';
-import type { LogLevel, SpanKind, SpanRecord, RhizelOptions, TraceRecord } from '../types';
+import type { LogLevel, SpanError, SpanKind, SpanRecord, RhizelOptions, TraceRecord } from '../types';
 import { originalConsole } from './console';
 import { newId, traceContext, type ActiveTrace, type SiblingGroup, type TraceContext } from './context';
 import { toSpanError } from './errors';
@@ -37,6 +38,8 @@ const KEEP_COLLAPSED_ERRORS = 3;
  * The tracer runtime: holds configuration, creates traces and spans, captures values and
  * hands finished traces to the exporter. One process-wide instance: `tracer`.
  */
+const REDACTED_ARG = { value: '[REDACTED]', type: 'string' };
+
 export class Tracer {
   opts: ResolvedOptions;
   limits!: SerializeLimits;
@@ -68,6 +71,7 @@ export class Tracer {
       maxArrayLength: this.opts.maxArrayLength,
       maxObjectKeys: this.opts.maxObjectKeys,
       redact: cachedMatcher(this.opts.redactKeys),
+      scrub: this.opts.redactValues ? scrubSecrets : noScrub,
     };
     this.isIgnoredMethod = matcher(this.opts.ignoreMethods);
     this.propagatesTo = hostMatcher(this.opts.propagateTo);
@@ -215,11 +219,17 @@ export class Tracer {
     if (error !== undefined) c.errors++;
   }
 
+  private scrubError(e: SpanError): SpanError {
+    return { ...e, message: this.limits.scrub(e.message), stack: e.stack && this.limits.scrub(e.stack) };
+  }
+
   /** Capture call arguments onto a span, within the trace's capture budget. */
   captureArgs(trace: ActiveTrace, span: SpanRecord, args: unknown[]): void {
     if (!this.opts.captureArgs) return;
     if (!this.hasBudget(trace, span)) return;
-    const captured = args.map((a) => this.capture(a));
+    // a parameter named like a secret (token, authorization, password…) is redacted whatever its value
+    const params = span.params;
+    const captured = args.map((a, i) => (params[i] && this.limits.redact(params[i]) ? REDACTED_ARG : this.capture(a)));
     span.args = captured.map((c) => c.value);
     if (this.opts.inferTypes) span.argTypes = captured.map((c) => c.type ?? 'unknown');
     trace.captureBytes += approxSize(span.args);
@@ -237,7 +247,7 @@ export class Tracer {
     span.duration = performance.now() - trace.t0 - span.start;
     if (error !== undefined) {
       span.status = 'error';
-      span.error = toSpanError(error);
+      span.error = this.scrubError(toSpanError(error));
       return;
     }
     span.status = 'ok';
@@ -275,10 +285,12 @@ export class Tracer {
     (span.logs ??= []).push({
       t: performance.now() - ctx.trace.t0,
       level,
-      message: args
-        .filter((a) => typeof a !== 'object' || a === null)
-        .map(String)
-        .join(' '),
+      message: this.limits.scrub(
+        args
+          .filter((a) => typeof a !== 'object' || a === null)
+          .map(String)
+          .join(' '),
+      ),
       data: objects.length === 0 ? undefined : this.serialize(objects.length === 1 ? objects[0] : objects),
     });
     return true;

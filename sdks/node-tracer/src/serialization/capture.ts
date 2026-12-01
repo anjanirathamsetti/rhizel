@@ -26,6 +26,8 @@ function fnType(fn: Function): string {
  * instead of twice. This is the hot path: it runs inline for every argument and return
  * value of every instrumented call.
  */
+const clip = (v: string, max: number) => (v.length > max ? v.slice(0, max) + `… (+${v.length - max} chars)` : v);
+
 export function capture(value: unknown, limits: SerializeLimits, withType: boolean): { value: unknown; type?: string } {
   const seen = new WeakSet<object>();
 
@@ -40,14 +42,7 @@ export function capture(value: unknown, limits: SerializeLimits, withType: boole
   const walk = (v: unknown, depth: number, S: boolean, T: boolean): unknown => {
     switch (typeof v) {
       case 'string':
-        return ret(
-          S
-            ? v.length > limits.maxStringLength
-              ? v.slice(0, limits.maxStringLength) + `… (+${v.length - limits.maxStringLength} chars)`
-              : v
-            : undefined,
-          'string',
-        );
+        return ret(S ? clip(limits.scrub(v), limits.maxStringLength) : undefined, 'string');
       case 'number':
         return ret(Number.isFinite(v) ? v : String(v), 'number');
       case 'boolean':
@@ -69,7 +64,10 @@ export function capture(value: unknown, limits: SerializeLimits, withType: boole
       return ret(S ? { $t: 'Date', v: isNaN(obj.getTime()) ? 'Invalid Date' : obj.toISOString() } : undefined, 'Date');
     if (Buffer.isBuffer(obj)) return ret({ $t: 'Buffer', length: obj.length }, 'Buffer');
     if (obj instanceof Error)
-      return ret(S ? { $t: 'Error', name: obj.name, message: obj.message, stack: obj.stack } : undefined, obj.name || 'Error');
+      return ret(
+        S ? { $t: 'Error', name: obj.name, message: limits.scrub(obj.message), stack: obj.stack && limits.scrub(obj.stack) } : undefined,
+        obj.name || 'Error',
+      );
     if (obj instanceof Promise) return ret({ $t: 'Promise' }, 'Promise<unknown>');
     if (obj instanceof RegExp) return ret(obj.toString(), 'RegExp');
 
