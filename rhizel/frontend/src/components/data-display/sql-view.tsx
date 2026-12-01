@@ -35,6 +35,23 @@ function Highlighted({ tokens }: { tokens: SqlToken[] }) {
   );
 }
 
+/** Tokens grouped by line (newlines live inside whitespace tokens). */
+function splitLines(tokens: SqlToken[]): SqlToken[][] {
+  const lines: SqlToken[][] = [[]];
+  for (const t of tokens) {
+    if (t.type !== 'ws' || !t.text.includes('\n')) {
+      lines[lines.length - 1].push(t);
+      continue;
+    }
+    const parts = t.text.split('\n');
+    parts.forEach((part, i) => {
+      if (i > 0) lines.push([]);
+      if (part) lines[lines.length - 1].push({ ...t, text: part });
+    });
+  }
+  return lines;
+}
+
 /**
  * A SQL statement, formatted and highlighted by default (like JSON values), with line numbers,
  * a Pretty / Raw toggle and copy.
@@ -44,7 +61,6 @@ export function SqlView({ sql, className, maxHeight = 360 }: { sql: string; clas
   const pretty = useMemo(() => formatSqlTokens(sql), [sql]);
   const tokens = useMemo(() => (raw ? tokenizeSql(sql) : pretty), [raw, sql, pretty]);
   const text = useMemo(() => pretty.map((t) => t.text).join(''), [pretty]);
-  const lines = raw ? 1 : text.split('\n').length;
 
   return (
     <div className={cn('overflow-hidden rounded-md border bg-muted/30', className)}>
@@ -74,17 +90,24 @@ export function SqlView({ sql, className, maxHeight = 360 }: { sql: string; clas
           <CopyButton text={raw ? sql : text} />
         </span>
       </div>
-      <div className="flex overflow-auto font-mono text-[11.5px] leading-[1.6]" style={{ maxHeight }}>
-        {!raw && (
-          <div aria-hidden className="select-none border-r px-2 py-2 text-right text-muted-foreground/50 tabular-nums">
-            {Array.from({ length: lines }, (_, i) => (
-              <div key={i}>{i + 1}</div>
-            ))}
+      {/* one row per line: long lines wrap inside the card and keep their line number */}
+      <div className="overflow-y-auto py-2 font-mono text-[11.5px] leading-[1.6]" style={{ maxHeight }}>
+        {raw ? (
+          <div className="whitespace-pre-wrap px-3 [overflow-wrap:anywhere]">
+            <Highlighted tokens={tokens} />
           </div>
+        ) : (
+          splitLines(tokens).map((line, i) => (
+            <div key={i} className="flex">
+              <span aria-hidden className="w-9 shrink-0 select-none border-r pr-2 text-right text-muted-foreground/50 tabular-nums">
+                {i + 1}
+              </span>
+              <span className="min-w-0 flex-1 whitespace-pre-wrap pl-3 pr-3 [overflow-wrap:anywhere]">
+                <Highlighted tokens={line} />
+              </span>
+            </div>
+          ))
         )}
-        <pre className={cn('min-w-0 flex-1 px-3 py-2', raw ? 'whitespace-pre-wrap break-all' : 'whitespace-pre')}>
-          <Highlighted tokens={tokens} />
-        </pre>
       </div>
     </div>
   );
