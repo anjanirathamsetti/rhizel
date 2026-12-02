@@ -401,10 +401,21 @@ export interface RunbookSource {
 export type AppSource = RepositorySource | ApiSource | RunbookSource;
 export type AppSourceKind = AppSource['kind'];
 
+export type ProjectType = 'backend' | 'frontend' | 'worker' | 'library' | 'other';
+
+/** One deployable part of an application (a backend, a frontend, a worker…) and what agents may read for it. */
+export interface AppProject {
+  id: string;
+  /** usually the SDK `project` name, so traces can be matched to it */
+  name: string;
+  type: ProjectType;
+  sources: AppSource[];
+}
+
 /** Everything agents may read for one application (as the SDK reports it). */
 export interface ApplicationSources {
   application: string;
-  sources: AppSource[];
+  projects: AppProject[];
 }
 
 export interface SourcesConfig {

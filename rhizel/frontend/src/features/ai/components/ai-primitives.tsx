@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Eye, EyeOff, FlaskConical, Info, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useConfigValue } from '@/lib/use-config';
 import { useCan } from '@/lib/current-user';
 import { cn } from '@/lib/utils';
@@ -148,58 +149,65 @@ export function AiPanel({
 }
 
 /**
- * A one-line AI action that sits inside another card (for example under the error in a trace).
- * When AI is off it shows a short link instead of a disabled button and a separate notice.
+ * An AI action as a compact button. Its popover explains what it does, whether it can run, and
+ * shows an example of the answer, so the page itself stays free of AI notices.
  */
-export function AiInlineAction({
+export function AiActionButton({
   feature,
   label,
-  hint,
-  action,
+  description,
   example,
 }: {
   feature: AiFeatureId;
   label: string;
-  hint: string;
-  action: string;
+  description: string;
   example?: React.ReactNode;
 }) {
   const { state, reason } = useAiFeature(feature);
   const isAdmin = useCan('admin');
-  const [tried, setTried] = useState(false);
   const [showExample, setShowExample] = useState(false);
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <AiMark className="size-6" />
-        <div className="min-w-0 flex-1 text-xs">
-          <span className="font-medium text-foreground">{label}</span>
-          <span className="text-muted-foreground"> · {tried && state === 'preview' ? reason : state === 'preview' ? hint : reason}</span>
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          size="sm"
+          variant="outline"
+          className="border-violet-400/40 text-violet-700 hover:bg-violet-500/[0.06] dark:text-violet-300"
+        >
+          <Sparkles /> {label}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[min(440px,calc(100vw-32px))] p-0">
+        <div className="flex items-start gap-3 p-4">
+          <AiMark className="size-8 rounded-lg" />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-semibold">{label}</div>
+            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+          </div>
         </div>
-        <div className="flex items-center gap-1">
-          {example && (
-            <Button variant="ghost" size="sm" onClick={() => setShowExample((v) => !v)}>
-              {showExample ? <EyeOff /> : <Eye />} Example
-            </Button>
-          )}
-          {state === 'preview' ? (
-            <Button
-              size="sm"
-              className="bg-gradient-to-r from-violet-600 to-viz text-white hover:opacity-90"
-              onClick={() => setTried(true)}
-            >
-              <Sparkles /> {action}
-            </Button>
-          ) : isAdmin ? (
-            <Link href="/ai/models">
-              <Button size="sm" variant="outline">
-                Set up AI
-              </Button>
+        <div className="flex items-center gap-2 border-t bg-muted/30 px-4 py-2.5 text-xs">
+          <Info className="size-3.5 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 flex-1 text-muted-foreground">{reason}</span>
+          {state !== 'preview' && isAdmin && (
+            <Link href="/ai/models" className="shrink-0 font-medium text-brand hover:underline">
+              Set up AI
             </Link>
-          ) : null}
+          )}
         </div>
-      </div>
-      {showExample && example && <ExampleFrame>{example}</ExampleFrame>}
-    </div>
+        {example && (
+          <div className="border-t">
+            <button
+              type="button"
+              onClick={() => setShowExample((v) => !v)}
+              className="flex w-full cursor-pointer items-center gap-1.5 px-4 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              {showExample ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+              {showExample ? 'Hide example answer' : 'See an example answer'}
+            </button>
+            {showExample && <div className="max-h-[360px] overflow-y-auto px-4 pb-4">{example}</div>}
+          </div>
+        )}
+      </PopoverContent>
+    </Popover>
   );
 }

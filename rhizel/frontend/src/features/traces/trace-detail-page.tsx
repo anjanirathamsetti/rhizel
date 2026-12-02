@@ -43,7 +43,7 @@ import { useSettings } from '@/lib/settings-context';
 import { OutcomeBadge } from '@/components/data-display/trace-badges';
 import { TraceShareMenu } from '@/features/traces/components/trace-share-menu';
 import { CalledByBanner, RemoteInspectorNote, useRemoteCalls } from '@/features/traces/components/remote-calls';
-import { ExplainFailureInline, ExplainSlowdownInline } from '@/features/ai/components/ai-entry-points';
+import { ExplainFailureButton, ExplainSlowdownButton } from '@/features/ai/components/ai-entry-points';
 import type { SpanKind, TraceRecord, TraceSummary } from '@rhizel/shared/api-types';
 
 interface LinkedIncident {
@@ -368,124 +368,119 @@ function TraceDetail({ id }: { id: string }) {
         <div className="min-w-0 flex-1 overflow-y-auto">
           <div className="space-y-4 p-5">
             {remote.links?.parent && <CalledByBanner parent={remote.links.parent} qs={globalQs} />}
-            {/* Summary: key numbers, then what went wrong (or where the time went), then the layer split */}
+            {/* Summary: the headline (error, or where the time went) with its actions, then numbers and context */}
             <Card className="overflow-hidden">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-                <Stat label="Duration" value={formatMs(trace.duration)} />
-                <Stat label="Function calls" value={calls.toLocaleString()} />
-                <Stat label="Depth" value={String(maxDepth)} />
-                {sqlSpans.length > 0 && (
-                  <Stat label="SQL" value={`${sqlSpans.length} · ${formatMs(sqlSpans.reduce((a, s) => a + s.duration, 0))}`} />
-                )}
-                {collapsedRows.length > 0 && (
-                  <Tooltip content="Functions called many times in a loop. After the first 10 calls, the rest are folded into one row with call stats.">
-                    <span>
-                      <Stat
-                        label="Repeated calls"
-                        value={`×${collapsedRows.reduce((n, r) => n + (r.collapsed?.count ?? 0), 0).toLocaleString()} in ${collapsedRows.length}`}
-                      />
+              <div className="flex flex-wrap items-start gap-x-4 gap-y-3 p-4">
+                {firstError ? (
+                  <>
+                    <span className={cn('grid size-9 shrink-0 place-items-center rounded-full', outcomeStyle.ring)}>
+                      <OutcomeIcon className="size-[18px]" />
                     </span>
-                  </Tooltip>
-                )}
-                {firstError && slowest && (
-                  <Button size="sm" variant="ghost" className="ml-auto" onClick={() => select(slowest.id, 'input')}>
-                    <Timer /> Slowest call
-                  </Button>
-                )}
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t px-4 py-2 text-xs">
-                <Meta icon={Boxes}>{app}</Meta>
-                {(trace.sdk || languageOf(trace) === 'python') && (
-                  <Meta icon={languageOf(trace) === 'python' ? PythonIcon : NodeIcon} title={sdkTitle(trace)}>
-                    {languageLabel(trace)}
-                  </Meta>
-                )}
-                <Meta icon={FolderKanban}>{trace.project ?? 'default'}</Meta>
-                {trace.userId && (
-                  <Link
-                    href={`/traces?user=${encodeURIComponent(trace.userId)}`}
-                    title="All traces from this user"
-                    className="hover:underline"
-                  >
-                    <Meta icon={User}>
-                      <span className="font-mono">{trace.userId}</span>
-                    </Meta>
-                  </Link>
-                )}
-                {incidents.map((inc) => (
-                  <Link
-                    key={inc.sysId}
-                    href={`/incidents?selected=${inc.sysId}`}
-                    title="Linked incident"
-                    className="inline-flex items-center gap-1.5 text-brand hover:underline"
-                  >
-                    <Siren className="size-3.5" />
-                    <span className="font-mono">{inc.number}</span>
-                    <span className="text-muted-foreground">{inc.state}</span>
-                  </Link>
-                ))}
-              </div>
-
-              {firstError ? (
-                <div className={cn('border-t', SEVERITY[severityOf(firstError) ?? 'error'].soft)}>
-                  <button
-                    type="button"
-                    onClick={() => select(firstError.id, 'output')}
-                    className="group flex w-full cursor-pointer items-start gap-3 px-4 py-3 text-left"
-                  >
-                    <span className={cn('mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-card', outcomeStyle.ring)}>
-                      <OutcomeIcon className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm">
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] leading-snug">
                         <span className={cn('font-semibold', SEVERITY[severityOf(firstError) ?? 'error'].text)}>
                           {firstError.error?.name}
                         </span>
                         <span className="text-muted-foreground"> in </span>
-                        <span className="font-mono">{firstError.name}</span>
-                      </span>
+                        <span className="font-mono text-[14px] font-medium">{firstError.name}</span>
+                      </div>
                       {firstError.error?.message && (
-                        <span className="mt-0.5 block break-words text-sm text-muted-foreground">{firstError.error.message}</span>
+                        <p className="mt-0.5 break-words text-sm text-muted-foreground">{firstError.error.message}</p>
                       )}
-                    </span>
-                    <span className="mt-1 inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-foreground">
-                      Inspect <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </span>
-                  </button>
-                  <div className="mx-4 border-t border-dashed border-current/10 py-2.5">
-                    <ExplainFailureInline />
-                  </div>
-                </div>
-              ) : slowest ? (
-                <div className="border-t">
-                  <button
-                    type="button"
-                    onClick={() => select(slowest.id, 'input')}
-                    className="group flex w-full cursor-pointer items-center gap-3 px-4 py-3 text-left hover:bg-accent/40"
-                  >
-                    <span className="grid size-7 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
-                      <Timer className="size-4" />
-                    </span>
-                    <span className="min-w-0 flex-1 text-sm">
-                      <span className="text-muted-foreground">Most time in </span>
-                      <span className="font-mono">{slowest.name}</span>
-                      <span className="text-muted-foreground">
-                        {' '}
-                        · {formatMs(slowest.selfTime)}, {((slowest.selfTime / Math.max(trace.duration, 0.001)) * 100).toFixed(0)}% of the
-                        request
-                      </span>
-                    </span>
-                    <span className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground group-hover:text-foreground">
-                      Open call <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </span>
-                  </button>
-                  {trace.duration >= thresholds.p95Warn && (
-                    <div className="mx-4 border-t border-dashed py-2.5">
-                      <ExplainSlowdownInline />
                     </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <ExplainFailureButton />
+                      <Button size="sm" onClick={() => select(firstError.id, 'output')}>
+                        Inspect error <ArrowRight />
+                      </Button>
+                    </div>
+                  </>
+                ) : slowest ? (
+                  <>
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-muted text-muted-foreground">
+                      <Timer className="size-[18px]" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-[15px] leading-snug">
+                        <span className="text-muted-foreground">Most time in </span>
+                        <span className="font-mono text-[14px] font-medium">{slowest.name}</span>
+                      </div>
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        {formatMs(slowest.selfTime)}, {((slowest.selfTime / Math.max(trace.duration, 0.001)) * 100).toFixed(0)}% of the
+                        request
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      {trace.duration >= thresholds.p95Warn && <ExplainSlowdownButton />}
+                      <Button size="sm" variant="outline" onClick={() => select(slowest.id, 'input')}>
+                        Open call <ArrowRight />
+                      </Button>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+
+              <div className="grid border-t sm:grid-cols-[auto_minmax(0,1fr)]">
+                <div className="flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:border-r">
+                  <Stat label="Duration" value={formatMs(trace.duration)} />
+                  <Stat label="Calls" value={calls.toLocaleString()} />
+                  <Stat label="Depth" value={String(maxDepth)} />
+                  {sqlSpans.length > 0 && (
+                    <Stat label="SQL" value={`${sqlSpans.length} · ${formatMs(sqlSpans.reduce((a, s) => a + s.duration, 0))}`} />
+                  )}
+                  {collapsedRows.length > 0 && (
+                    <Tooltip content="Functions called many times in a loop. After the first 10 calls, the rest are folded into one row with call stats.">
+                      <span>
+                        <Stat
+                          label="Repeated"
+                          value={`×${collapsedRows.reduce((n, r) => n + (r.collapsed?.count ?? 0), 0).toLocaleString()}`}
+                        />
+                      </span>
+                    </Tooltip>
                   )}
                 </div>
-              ) : null}
+                <div className="flex flex-wrap content-center items-center gap-x-4 gap-y-1.5 px-4 py-3 text-xs">
+                  <Meta icon={Boxes}>{app}</Meta>
+                  {(trace.sdk || languageOf(trace) === 'python') && (
+                    <Meta icon={languageOf(trace) === 'python' ? PythonIcon : NodeIcon} title={sdkTitle(trace)}>
+                      {languageLabel(trace)}
+                    </Meta>
+                  )}
+                  <Meta icon={FolderKanban}>{trace.project ?? 'default'}</Meta>
+                  {trace.userId && (
+                    <Link
+                      href={`/traces?user=${encodeURIComponent(trace.userId)}`}
+                      title="All traces from this user"
+                      className="hover:underline"
+                    >
+                      <Meta icon={User}>
+                        <span className="font-mono">{trace.userId}</span>
+                      </Meta>
+                    </Link>
+                  )}
+                  {incidents.map((inc) => (
+                    <Link
+                      key={inc.sysId}
+                      href={`/incidents?selected=${inc.sysId}`}
+                      title="Linked incident"
+                      className="inline-flex items-center gap-1.5 text-brand hover:underline"
+                    >
+                      <Siren className="size-3.5" />
+                      <span className="font-mono">{inc.number}</span>
+                      <span className="text-muted-foreground">{inc.state}</span>
+                    </Link>
+                  ))}
+                  {firstError && slowest && (
+                    <button
+                      type="button"
+                      onClick={() => select(slowest.id, 'input')}
+                      className="ml-auto inline-flex cursor-pointer items-center gap-1 text-muted-foreground hover:text-foreground"
+                    >
+                      <Timer className="size-3.5" /> Slowest call
+                    </button>
+                  )}
+                </div>
+              </div>
 
               <div className="border-t px-4 py-3">
                 <LayerBreakdown nodes={nodes} duration={trace.duration} />

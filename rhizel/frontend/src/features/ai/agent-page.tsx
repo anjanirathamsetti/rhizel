@@ -82,7 +82,10 @@ function AgentInner() {
   const { config: sources } = useConfigValue('sources');
   const facets = useFacets();
   const environments = facets?.environments ?? ['production'];
-  const repoCount = sources.applications.reduce((n, a) => n + a.sources.filter((s) => s.kind === 'repository').length, 0);
+  const repoCount = sources.applications.reduce(
+    (n, a) => n + a.projects.reduce((m, p) => m + p.sources.filter((s) => s.kind === 'repository').length, 0),
+    0,
+  );
   const missing = [
     !ai.model && { label: 'connect a model', href: '/ai/models' },
     repoCount === 0 && { label: 'add a repository in Sources', href: '/ai/sources' },

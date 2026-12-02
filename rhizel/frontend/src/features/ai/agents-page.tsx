@@ -42,7 +42,7 @@ export default function AgentsPage() {
   const { config: agent, extras } = useConfigValue('agent');
   const { config: ai } = useConfigValue('ai');
   const { config: sources } = useConfigValue('sources');
-  const appCount = sources.applications.filter((a) => a.sources.length).length;
+  const appCount = sources.applications.length;
   const triggers = AGENT_TRIGGERS.filter((t) => agent.triggers[t.id]).map((t) => SHORT_TRIGGER[t.id] ?? t.label);
 
   const toggle = (enabled: boolean) =>

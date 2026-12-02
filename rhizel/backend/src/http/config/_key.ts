@@ -32,6 +32,7 @@ function forUser(key: string, config: Record<string, unknown>, user: AuthUser) {
 
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const URL_RE = /^https?:\/\/\S+$/;
+const PROJECT_TYPES = ['backend', 'frontend', 'worker', 'library', 'other'];
 
 /** Field checks beyond the shape mergeConfig enforces. Returns a message for the first problem. */
 function validate(key: string, c: Record<string, unknown>): string | undefined {
@@ -48,21 +49,32 @@ function validate(key: string, c: Record<string, unknown>): string | undefined {
       if (!name) return 'Every entry needs an application';
       if (names.has(name)) return `${name} is listed twice`;
       names.add(name);
-      const sources = Array.isArray(a.sources) ? (a.sources as Record<string, unknown>[]) : [];
-      if (sources.length > 50) return `${name}: at most 50 sources`;
-      const seen = new Set<string>();
-      for (const s of sources) {
-        if (s.kind === 'repository') {
-          if (!REPO.test(String(s.repo ?? ''))) return `${name}: "${String(s.repo ?? '')}" is not owner/name`;
-          if (seen.has(`r:${s.repo}`)) return `${name}: ${s.repo} is listed twice`;
-          seen.add(`r:${s.repo}`);
-        } else if (s.kind === 'api') {
-          if (!String(s.name ?? '').trim()) return `${name}: every external API needs a name`;
-          if (!URL_RE.test(String(s.baseUrl ?? ''))) return `${name}: ${String(s.name)} needs an http(s) base URL`;
-          if (s.docsUrl && !URL_RE.test(String(s.docsUrl))) return `${name}: docs link must be an http(s) URL`;
-        } else if (s.kind === 'runbook') {
-          if (!URL_RE.test(String(s.url ?? ''))) return `${name}: runbook link must be an http(s) URL`;
-        } else return `${name}: unknown source type`;
+      const projects = Array.isArray(a.projects) ? (a.projects as Record<string, unknown>[]) : [];
+      if (projects.length > 50) return `${name}: at most 50 projects`;
+      const projectNames = new Set<string>();
+      for (const p of projects) {
+        const pname = String(p.name ?? '').trim();
+        if (!pname) return `${name}: every project needs a name`;
+        if (projectNames.has(pname)) return `${name}: project ${pname} is listed twice`;
+        projectNames.add(pname);
+        if (!PROJECT_TYPES.includes(String(p.type))) return `${name}/${pname}: unknown project type`;
+        const sources = Array.isArray(p.sources) ? (p.sources as Record<string, unknown>[]) : [];
+        if (sources.length > 50) return `${name}/${pname}: at most 50 sources`;
+        const where = `${name}/${pname}`;
+        const repos = new Set<string>();
+        for (const s of sources) {
+          if (s.kind === 'repository') {
+            if (!REPO.test(String(s.repo ?? ''))) return `${where}: "${String(s.repo ?? '')}" is not owner/name`;
+            if (repos.has(String(s.repo))) return `${where}: ${s.repo} is listed twice`;
+            repos.add(String(s.repo));
+          } else if (s.kind === 'api') {
+            if (!String(s.name ?? '').trim()) return `${where}: every external API needs a name`;
+            if (!URL_RE.test(String(s.baseUrl ?? ''))) return `${where}: ${String(s.name)} needs an http(s) base URL`;
+            if (s.docsUrl && !URL_RE.test(String(s.docsUrl))) return `${where}: docs link must be an http(s) URL`;
+          } else if (s.kind === 'runbook') {
+            if (!URL_RE.test(String(s.url ?? ''))) return `${where}: runbook link must be an http(s) URL`;
+          } else return `${where}: unknown source type`;
+        }
       }
     }
   }
