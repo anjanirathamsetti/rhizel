@@ -6,7 +6,7 @@ import { Select } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { AiActionButton, AiBadge, AiMark, AiNotice, AiPanel, ExampleFrame, useAiFeature } from '@/features/ai/components/ai-primitives';
+import { AiBadge, AiExplanation, AiMark, AiNotice, AiPanel, ExampleFrame, useAiFeature } from '@/features/ai/components/ai-primitives';
 
 /* --------------------------- Trace detail panels --------------------------- */
 
@@ -21,71 +21,112 @@ function ExampleSection({ title, children }: { title: string; children: React.Re
 
 const code = (s: string) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">{s}</code>;
 
-export function ExplainFailureButton() {
+function Steps({ items }: { items: React.ReactNode[] }) {
   return (
-    <AiActionButton
-      feature="explain-failure"
-      label="Explain"
-      description="Root cause and a suggested fix, from this call tree and the values each call received."
-      example={
-        <div className="space-y-3">
-          <ExampleSection title="What happened">
-            {code('OrdersController.create')} called {code('InventoryService.reserve')}, which threw {code('NotFoundError')} because{' '}
-            {code('ProductRepository.findById')} returned {code('null')} for {code('productId: 9412')}.
-          </ExampleSection>
-          <ExampleSection title="Likely root cause">
-            The product was soft-deleted 2 hours earlier, but the cart still referenced it. {code('reserve')} assumes the product exists.
-          </ExampleSection>
-          <ExampleSection title="Suggested fix">
-            <pre className="mt-1 overflow-x-auto rounded-md border bg-card p-2.5 font-mono text-[11.5px] leading-relaxed">
-              <span className="text-muted-foreground">{'// inventory.service.ts'}</span>
-              {'\n'}
-              <span className="text-destructive">{'- const product = await this.products.findById(id);'}</span>
-              {'\n'}
-              <span className="text-success">{'+ const product = await this.products.findActiveById(id);'}</span>
-              {'\n'}
-              <span className="text-success">{"+ if (!product) throw new BadRequestException('Product is no longer available');"}</span>
-            </pre>
-          </ExampleSection>
-          <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
-            <span className="rounded-md border px-1.5 py-0.5">Confidence: high</span>
-            <span className="rounded-md border px-1.5 py-0.5">Based on 14 calls, 3 SQL queries</span>
-            <span className="rounded-md border px-1.5 py-0.5">Similar failures: 37 in 24h</span>
-          </div>
-        </div>
-      }
-    />
+    <ol className="space-y-2">
+      {items.map((it, i) => (
+        <li key={i} className="flex gap-2.5 text-sm leading-relaxed">
+          <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-muted text-[10px] font-semibold text-muted-foreground">
+            {i + 1}
+          </span>
+          <span className="min-w-0">{it}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
-export function ExplainSlowdownButton() {
+/** Root cause of a failed request: one-paragraph cause up front, the reasoning and fix behind the chevron. */
+export function FailureExplanation() {
   return (
-    <AiActionButton
-      feature="explain-slowdown"
-      label="Explain slowdown"
-      description="Compares this request with a typical one for the same route and explains the difference."
-      example={
-        <div className="space-y-3">
-          <div className="grid grid-cols-3 gap-2 text-center text-xs">
-            {[
-              ['This request', '1.84s'],
-              ['Typical (p50)', '212ms'],
-              ['Extra time', '+1.63s'],
-            ].map(([l, v]) => (
-              <div key={l} className="rounded-md border bg-card px-2 py-1.5">
-                <div className="text-muted-foreground">{l}</div>
-                <div className="font-mono font-semibold">{v}</div>
-              </div>
-            ))}
-          </div>
-          <ExampleSection title="Why it was slower">
-            {code('ReportService.build')} ran {code('LineItemRepository.findByOrder')} <b>48 times</b> in a loop (typical: 1 batched query).
-            This N+1 pattern accounts for 1.41s of the extra time.
-          </ExampleSection>
-          <ExampleSection title="Suggestion">Load line items once with {code('In(orderIds)')} before the loop.</ExampleSection>
-        </div>
+    <AiExplanation
+      feature="explain-failure"
+      title="Why this failed"
+      tags={['High confidence', 'Seen 37 times in 24h']}
+      summary={
+        <>
+          The product in the cart was soft-deleted two hours earlier, so {code('ProductRepository.findById')} returned {code('null')} and{' '}
+          {code('InventoryService.reserve')} threw {code('NotFoundError')}. The fix is to load only active products and reject the order
+          with a clear message.
+        </>
       }
-    />
+    >
+      <ExampleSection title="How it got there">
+        <Steps
+          items={[
+            <>
+              {code('OrdersController.create')} received {code('productId: 9412')} from the cart.
+            </>,
+            <>
+              {code('InventoryService.reserve')} looked the product up with {code('findById')}, which ignores the {code('deletedAt')} flag
+              only for lists, not single reads.
+            </>,
+            <>
+              The repository returned {code('null')}; {code('reserve')} read {code('product.stock')} and threw.
+            </>,
+            <>The same cart succeeded at 09:12, before the product was deleted at 10:47, which rules out a data race in checkout.</>,
+          ]}
+        />
+      </ExampleSection>
+      <ExampleSection title="Suggested fix">
+        <pre className="mt-1 overflow-x-auto rounded-md border bg-card p-2.5 font-mono text-[11.5px] leading-relaxed">
+          <span className="text-muted-foreground">{'// inventory.service.ts'}</span>
+          {'\n'}
+          <span className="text-destructive">{'- const product = await this.products.findById(id);'}</span>
+          {'\n'}
+          <span className="text-success">{'+ const product = await this.products.findActiveById(id);'}</span>
+          {'\n'}
+          <span className="text-success">{"+ if (!product) throw new BadRequestException('Product is no longer available');"}</span>
+        </pre>
+      </ExampleSection>
+      <ExampleSection title="Evidence">
+        <div className="flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
+          <span className="rounded-md border px-1.5 py-0.5">14 calls and 3 SQL queries in this trace</span>
+          <span className="rounded-md border px-1.5 py-0.5">37 similar failures in 24h</span>
+          <span className="rounded-md border px-1.5 py-0.5">First seen 10:49, after the product was deleted</span>
+        </div>
+      </ExampleSection>
+    </AiExplanation>
+  );
+}
+
+/** Why a request was slower than usual for its route. */
+export function SlowdownExplanation() {
+  return (
+    <AiExplanation
+      feature="explain-slowdown"
+      title="Why this was slow"
+      tags={['+1.63s vs typical']}
+      summary={
+        <>
+          {code('ReportService.build')} loaded line items one order at a time: 48 queries instead of one batched query. That accounts for
+          1.41s of the 1.63s extra.
+        </>
+      }
+    >
+      <div className="grid grid-cols-3 gap-2 text-center text-xs">
+        {[
+          ['This request', '1.84s'],
+          ['Typical (p50)', '212ms'],
+          ['Extra time', '+1.63s'],
+        ].map(([l, v]) => (
+          <div key={l} className="rounded-md border bg-card px-2 py-1.5">
+            <div className="text-muted-foreground">{l}</div>
+            <div className="font-mono font-semibold">{v}</div>
+          </div>
+        ))}
+      </div>
+      <ExampleSection title="How it got there">
+        <Steps
+          items={[
+            <>The typical request for this route runs {code('LineItemRepository.findByOrder')} once with all order ids.</>,
+            <>This one ran it 48 times inside a loop over orders (the N+1 pattern), each taking about 29ms.</>,
+            <>The remaining 0.22s is a cold cache on the first query.</>,
+          ]}
+        />
+      </ExampleSection>
+      <ExampleSection title="Suggestion">Load line items once with {code('In(orderIds)')} before the loop.</ExampleSection>
+    </AiExplanation>
   );
 }
 

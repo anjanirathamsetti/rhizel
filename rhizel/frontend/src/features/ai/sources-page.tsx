@@ -27,7 +27,7 @@ import { useFacets } from '@/components/layout/filter-bar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Dialog, DialogDescription, DialogTitle, SheetContent } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
@@ -208,7 +208,7 @@ function SourceCard({
               {s.kind === 'repository'
                 ? [
                     s.branch,
-                    s.paths.length ? `${s.paths.length} folders` : 'whole repo',
+                    s.paths.length ? `${s.paths.length} ${s.paths.length === 1 ? 'folder' : 'folders'}` : 'whole repo',
                     s.allowPullRequests ? 'PRs allowed' : 'read-only',
                   ].join(' · ')
                 : s.kind === 'api'
@@ -386,7 +386,7 @@ function Editor({
   };
 
   return (
-    <SheetContent>
+    <DialogContent className="flex h-[min(760px,92vh)] w-[min(1040px,calc(100vw-32px))] max-h-none flex-col overflow-hidden p-0">
       <div className="border-b px-6 py-4 pr-12">
         <DialogTitle className="flex items-center gap-2">
           {isNew ? 'Add application' : <span className="font-mono">{initial.application}</span>}
@@ -567,7 +567,7 @@ function Editor({
           {saving ? 'Saving…' : 'Save'}
         </Button>
       </div>
-    </SheetContent>
+    </DialogContent>
   );
 }
 
@@ -617,7 +617,11 @@ function ExpandedRow({ entry }: { entry: ApplicationSources }) {
                             <GitBranch className="size-3" />
                             {s.branch}
                           </span>
-                          {s.paths.length > 0 && <span title={s.paths.join(', ')}>{s.paths.length} folders</span>}
+                          {s.paths.length > 0 && (
+                            <span title={s.paths.join(', ')}>
+                              {s.paths.length} {s.paths.length === 1 ? 'folder' : 'folders'}
+                            </span>
+                          )}
                           {s.allowPullRequests && <GitPullRequest className="size-3 text-success" aria-label="Pull requests allowed" />}
                         </span>
                       )}
@@ -657,7 +661,11 @@ export default function SourcesPage() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const githubConnected = !!extras.githubConnected;
 
-  const byApp = useMemo(() => new Map(config.applications.map((a) => [a.application, a])), [config.applications]);
+  // `projects ?? []` guards against a cached response from before the project layer existed
+  const byApp = useMemo(
+    () => new Map(config.applications.map((a) => [a.application, { ...a, projects: a.projects ?? [] }])),
+    [config.applications],
+  );
   const rows = useMemo(() => {
     const names = new Set([...(facets?.applications ?? []), ...byApp.keys()]);
     return [...names]

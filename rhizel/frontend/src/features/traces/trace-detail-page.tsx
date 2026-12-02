@@ -43,7 +43,8 @@ import { useSettings } from '@/lib/settings-context';
 import { OutcomeBadge } from '@/components/data-display/trace-badges';
 import { TraceShareMenu } from '@/features/traces/components/trace-share-menu';
 import { CalledByBanner, RemoteInspectorNote, useRemoteCalls } from '@/features/traces/components/remote-calls';
-import { ExplainFailureButton, ExplainSlowdownButton } from '@/features/ai/components/ai-entry-points';
+import { FailureExplanation, SlowdownExplanation } from '@/features/ai/components/ai-entry-points';
+import { AiExplainToggle } from '@/features/ai/components/ai-primitives';
 import type { SpanKind, TraceRecord, TraceSummary } from '@rhizel/shared/api-types';
 
 interface LinkedIncident {
@@ -146,6 +147,7 @@ function TraceDetail({ id }: { id: string }) {
   const [error, setError] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string>();
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  const [explainOpen, setExplainOpen] = useState(false);
   const [filter, setFilter] = useState('');
   const [tab, setTab] = useState<InspectorTab>('input');
   const { timeFormat, thresholds } = useSettings().settings;
@@ -389,7 +391,7 @@ function TraceDetail({ id }: { id: string }) {
                       )}
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <ExplainFailureButton />
+                      <AiExplainToggle label="Explain" open={explainOpen} onClick={() => setExplainOpen((v) => !v)} />
                       <Button size="sm" onClick={() => select(firstError.id, 'output')}>
                         Inspect error <ArrowRight />
                       </Button>
@@ -411,7 +413,9 @@ function TraceDetail({ id }: { id: string }) {
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      {trace.duration >= thresholds.p95Warn && <ExplainSlowdownButton />}
+                      {trace.duration >= thresholds.p95Warn && (
+                        <AiExplainToggle label="Explain slowdown" open={explainOpen} onClick={() => setExplainOpen((v) => !v)} />
+                      )}
                       <Button size="sm" variant="outline" onClick={() => select(slowest.id, 'input')}>
                         Open call <ArrowRight />
                       </Button>
@@ -486,6 +490,8 @@ function TraceDetail({ id }: { id: string }) {
                 <LayerBreakdown nodes={nodes} duration={trace.duration} />
               </div>
             </Card>
+
+            {explainOpen && (firstError ? <FailureExplanation /> : slowest ? <SlowdownExplanation /> : null)}
 
             {/* Explorer */}
             <Card className="overflow-hidden">

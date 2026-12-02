@@ -1,10 +1,9 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Eye, EyeOff, FlaskConical, Info, Sparkles } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, FlaskConical, Info, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { useConfigValue } from '@/lib/use-config';
 import { useCan } from '@/lib/current-user';
 import { cn } from '@/lib/utils';
@@ -148,66 +147,82 @@ export function AiPanel({
   );
 }
 
+/** The button that opens an AI explanation below it. The chevron shows whether it is open. */
+export function AiExplainToggle({ open, onClick, label }: { open: boolean; onClick: () => void; label: string }) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      aria-expanded={open}
+      onClick={onClick}
+      className={cn('border-violet-400/40 text-violet-700 hover:bg-violet-500/[0.06] dark:text-violet-300', open && 'bg-violet-500/[0.07]')}
+    >
+      <Sparkles /> {label}
+      <ChevronDown className={cn('transition-transform', open && 'rotate-180')} />
+    </Button>
+  );
+}
+
 /**
- * An AI action as a compact button. Its popover explains what it does, whether it can run, and
- * shows an example of the answer, so the page itself stays free of AI notices.
+ * An AI answer in two levels: the high-level reasoning is always visible, and the chevron opens the
+ * full reasoning (steps, evidence, fix). Long answers stay readable without taking over the page.
  */
-export function AiActionButton({
+export function AiExplanation({
   feature,
-  label,
-  description,
-  example,
+  title,
+  summary,
+  tags,
+  children,
 }: {
   feature: AiFeatureId;
-  label: string;
-  description: string;
-  example?: React.ReactNode;
+  title: string;
+  summary: React.ReactNode;
+  tags?: string[];
+  children: React.ReactNode;
 }) {
   const { state, reason } = useAiFeature(feature);
   const isAdmin = useCan('admin');
-  const [showExample, setShowExample] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          size="sm"
-          variant="outline"
-          className="border-violet-400/40 text-violet-700 hover:bg-violet-500/[0.06] dark:text-violet-300"
-        >
-          <Sparkles /> {label}
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-[min(440px,calc(100vw-32px))] p-0">
-        <div className="flex items-start gap-3 p-4">
-          <AiMark className="size-8 rounded-lg" />
-          <div className="min-w-0 flex-1">
-            <div className="text-sm font-semibold">{label}</div>
-            <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
-          </div>
-        </div>
-        <div className="flex items-center gap-2 border-t bg-muted/30 px-4 py-2.5 text-xs">
-          <Info className="size-3.5 shrink-0 text-muted-foreground" />
-          <span className="min-w-0 flex-1 text-muted-foreground">{reason}</span>
-          {state !== 'preview' && isAdmin && (
-            <Link href="/ai/models" className="shrink-0 font-medium text-brand hover:underline">
-              Set up AI
-            </Link>
-          )}
-        </div>
-        {example && (
-          <div className="border-t">
-            <button
-              type="button"
-              onClick={() => setShowExample((v) => !v)}
-              className="flex w-full cursor-pointer items-center gap-1.5 px-4 py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              {showExample ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-              {showExample ? 'Hide example answer' : 'See an example answer'}
-            </button>
-            {showExample && <div className="max-h-[360px] overflow-y-auto px-4 pb-4">{example}</div>}
-          </div>
+    <Card className="overflow-hidden">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        className="flex w-full cursor-pointer items-start gap-3 p-4 text-left transition-colors hover:bg-accent/30"
+      >
+        <AiMark className="size-8 rounded-lg" />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">{title}</span>
+            <span className="rounded bg-muted px-1.5 py-px text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Example
+            </span>
+            {tags?.map((t) => (
+              <span key={t} className="rounded-md border px-1.5 py-px text-[11px] text-muted-foreground">
+                {t}
+              </span>
+            ))}
+          </span>
+          <span className="mt-1.5 block text-sm leading-relaxed">{summary}</span>
+        </span>
+        <span className="mt-0.5 flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
+          {expanded ? 'Less' : 'Full reasoning'}
+          <ChevronDown className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
+        </span>
+      </button>
+      {expanded && <div className="space-y-4 border-t px-4 py-4 sm:pl-[60px]">{children}</div>}
+      <div className="flex items-center gap-2 border-t bg-muted/30 px-4 py-2 text-[11px] text-muted-foreground">
+        <Info className="size-3.5 shrink-0" />
+        <span className="min-w-0 flex-1">
+          Example answer, not generated from this trace. {state === 'preview' ? 'Generation isn’t built yet.' : reason}
+        </span>
+        {state !== 'preview' && isAdmin && (
+          <Link href="/ai/models" className="shrink-0 font-medium text-brand hover:underline">
+            Set up AI
+          </Link>
         )}
-      </PopoverContent>
-    </Popover>
+      </div>
+    </Card>
   );
 }

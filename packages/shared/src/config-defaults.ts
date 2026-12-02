@@ -5,6 +5,9 @@ import type {
   AiConfig,
   AiFeatureId,
   AiProvider,
+  AppProject,
+  AppSource,
+  ApplicationSources,
   DigestConfig,
   McpConfig,
   McpToolId,
@@ -217,5 +220,27 @@ export function mergeConfig<K extends ConfigKey>(key: K, raw: unknown): ConfigOf
   }
   // providers removed from the list fall back to the default instead of an unknown id
   if (key === 'ai' && !AI_PROVIDER_IDS.includes(out.provider as AiProvider)) out.provider = DEFAULT_AI.provider;
+  if (key === 'sources') out.applications = normalizeApplications(out.applications);
   return out as unknown as ConfigOf<K>;
+}
+
+/**
+ * Brings stored application entries to the current shape. Early versions kept `sources` directly on
+ * the application; those move into one backend project named after the application.
+ */
+function normalizeApplications(raw: unknown): ApplicationSources[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (a): a is Record<string, unknown> => !!a && typeof a === 'object' && typeof (a as { application?: unknown }).application === 'string',
+    )
+    .map((a) => {
+      const application = String(a.application);
+      if (Array.isArray(a.projects)) return { application, projects: a.projects as AppProject[] };
+      const sources = Array.isArray(a.sources) ? (a.sources as AppSource[]) : [];
+      return {
+        application,
+        projects: sources.length ? [{ id: `${application}-main`, name: application, type: 'backend' as const, sources }] : [],
+      };
+    });
 }
