@@ -85,7 +85,7 @@ export function CommandPalette() {
   };
 
   const items = useMemo<Item[]>(() => {
-    const pages: Item[] = NAV_GROUPS.flatMap((g) =>
+    const pages: Item[] = NAV_GROUPS.filter((g) => isAdmin || !g.adminOnly).flatMap((g) =>
       g.items.map((i) => ({
         id: i.href,
         section: 'Pages',

@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import Link from 'next/link';
-import { Eye, EyeOff, FlaskConical, Info, Sparkles } from 'lucide-react';
+import { ChevronDown, Eye, EyeOff, FlaskConical, Info, Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useConfigValue } from '@/lib/use-config';
@@ -58,7 +58,7 @@ export function AiNotice({ state, reason, className }: { state: AiAvailability; 
       <div className="min-w-0 flex-1">
         {reason}{' '}
         {isAdmin ? (
-          <Link href="/admin/ai" className="font-medium text-brand hover:underline">
+          <Link href="/ai/models" className="font-medium text-brand hover:underline">
             {state === 'preview' ? 'AI settings' : 'Set up AI'}
           </Link>
         ) : (
@@ -144,5 +144,73 @@ export function AiPanel({
         </div>
       )}
     </Card>
+  );
+}
+
+/**
+ * An AI answer as one row of a card. Collapsed it shows the high-level reasoning; one click on the
+ * row expands the full reasoning (steps, fix, evidence) in place.
+ */
+export function AiExplanation({
+  feature,
+  title,
+  summary,
+  tags,
+  children,
+}: {
+  feature: AiFeatureId;
+  title: string;
+  summary: React.ReactNode;
+  tags?: string[];
+  children: React.ReactNode;
+}) {
+  const { state, reason } = useAiFeature(feature);
+  const isAdmin = useCan('admin');
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <div className="border-t bg-gradient-to-r from-violet-500/[0.035] to-transparent">
+      <button
+        type="button"
+        onClick={() => setExpanded((v) => !v)}
+        aria-expanded={expanded}
+        className="flex w-full cursor-pointer items-start gap-3 px-5 py-3.5 text-left"
+      >
+        <AiMark className="mt-0.5 size-7 rounded-lg" />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">{title}</span>
+            {tags?.map((t) => (
+              <span key={t} className="rounded-md border bg-card px-1.5 py-px text-[11px] text-muted-foreground">
+                {t}
+              </span>
+            ))}
+            <span className="rounded bg-muted px-1.5 py-px text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+              Example
+            </span>
+          </span>
+          <span className={cn('mt-1 block text-sm leading-relaxed text-muted-foreground', !expanded && 'line-clamp-2')}>{summary}</span>
+        </span>
+        <span className="mt-1 flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
+          <span className="hidden sm:inline">{expanded ? 'Less' : 'Full reasoning'}</span>
+          <ChevronDown className={cn('size-4 transition-transform', expanded && 'rotate-180')} />
+        </span>
+      </button>
+      {expanded && (
+        <div className="space-y-4 px-5 pb-4 sm:pl-[60px]">
+          {children}
+          <div className="flex items-center gap-2 border-t pt-3 text-[11px] text-muted-foreground">
+            <Info className="size-3.5 shrink-0" />
+            <span className="min-w-0 flex-1">
+              Example answer, not generated from this trace. {state === 'preview' ? 'Generation isn’t built yet.' : reason}
+            </span>
+            {state !== 'preview' && isAdmin && (
+              <Link href="/ai/models" className="shrink-0 font-medium text-brand hover:underline">
+                Set up AI
+              </Link>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }

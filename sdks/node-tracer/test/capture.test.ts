@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { capture, inferType, serialize, type SerializeLimits } from '../src/serialization';
 
 const limits: SerializeLimits = {
+  scrub: (s: string) => s,
   maxDepth: 6,
   maxStringLength: 40,
   maxArrayLength: 30,

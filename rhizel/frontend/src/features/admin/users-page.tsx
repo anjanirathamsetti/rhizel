@@ -263,7 +263,7 @@ export default function UsersPage() {
         </Button>
       </PageHeader>
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-5xl space-y-4 p-6">
+        <div className="mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8">
           <div className="grid grid-cols-3 gap-3">
             {[
               ['Users', users.length],

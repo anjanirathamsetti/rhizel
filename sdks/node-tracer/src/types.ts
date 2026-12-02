@@ -74,6 +74,12 @@ export interface RhizelOptions {
   maxObjectKeys?: number;
   /** Keys whose values are replaced by "[REDACTED]" */
   redactKeys?: (string | RegExp)[];
+  /**
+   * Mask secret-shaped values in any captured string, whatever key or argument they arrive in:
+   * `Bearer …`/`Basic …` credentials, JWTs, well-known API key formats and `token=…`-style pairs.
+   * Arguments whose parameter name matches `redactKeys` are always redacted. Default: true
+   */
+  redactValues?: boolean;
   /** URL paths (string prefix or RegExp) that should not be traced */
   ignorePaths?: (string | RegExp)[];
   /** Method names that should never be wrapped */

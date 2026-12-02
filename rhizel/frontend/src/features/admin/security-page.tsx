@@ -13,7 +13,7 @@ export default function SecurityPage() {
     <>
       <PageHeader title="Security" description="Sign-in and password rules for everyone" />
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-3xl space-y-4 p-6">
+        <div className="mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8">
           <Section title="Sessions" description="How long someone stays signed in.">
             <Field label="Sign out after" hint="Days without activity. Activity extends the session.">
               <div className="flex items-center gap-2">

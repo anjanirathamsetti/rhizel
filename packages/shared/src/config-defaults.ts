@@ -1,4 +1,15 @@
-import type { AiConfig, AiFeatureId, DigestConfig, McpConfig, McpToolId, SecurityConfig } from './api-types';
+import type {
+  AgentConfig,
+  AgentToolId,
+  AgentTrigger,
+  AiConfig,
+  AiFeatureId,
+  AiProvider,
+  DigestConfig,
+  McpConfig,
+  McpToolId,
+  SecurityConfig,
+} from './api-types';
 
 /** Defaults for the team-wide config documents in `app_config`. Shared by the server and the UI. */
 
@@ -46,9 +57,11 @@ export const AI_FEATURES: { id: AiFeatureId; label: string; description: string 
 
 export const DEFAULT_AI: AiConfig = {
   enabled: false,
-  provider: 'anthropic',
+  provider: 'bedrock',
   model: '',
   baseUrl: '',
+  region: 'us-east-1',
+  projectId: '',
   features: Object.fromEntries(AI_FEATURES.map((f) => [f.id, true])) as Record<AiFeatureId, boolean>,
   privacy: { redact: true, includeValues: true, extraRedactKeys: '', maxSpans: 400 },
   monthlyBudgetUsd: 0,
@@ -115,7 +128,76 @@ export const DEFAULT_SECURITY: SecurityConfig = {
   minPasswordLength: 10,
 };
 
-export const CONFIG_DEFAULTS = { digest: DEFAULT_DIGEST, ai: DEFAULT_AI, mcp: DEFAULT_MCP, security: DEFAULT_SECURITY } as const;
+export const AI_PROVIDER_IDS: AiProvider[] = ['bedrock', 'vertex', 'bifrost'];
+
+export const AGENT_TRIGGERS: { id: AgentTrigger; label: string; description: string }[] = [
+  { id: 'new-error-group', label: 'A new kind of error appears', description: 'First occurrence of an error group in production.' },
+  { id: 'regression', label: 'A resolved error comes back', description: 'An error group that was quiet or resolved starts again.' },
+  { id: 'slo-breach', label: 'An SLO is breached', description: 'Latency or availability falls below its objective.' },
+  { id: 'incident', label: 'An incident is created', description: 'Investigate as soon as a ServiceNow incident is opened.' },
+  { id: 'manual', label: 'Someone asks', description: 'An "Investigate" button on errors, traces and incidents.' },
+];
+
+export const AGENT_TOOLS: {
+  id: AgentToolId;
+  label: string;
+  description: string;
+  group: 'Rhizel' | 'Code' | 'Actions';
+  writes?: boolean;
+}[] = [
+  { id: 'search_traces', label: 'Search traces', description: 'Find failing and healthy requests for the same route.', group: 'Rhizel' },
+  { id: 'get_trace', label: 'Read call trees', description: 'Arguments, return values and errors of every call.', group: 'Rhizel' },
+  {
+    id: 'get_error_group',
+    label: 'Read error groups',
+    description: 'Counts, first/last seen, affected users and routes.',
+    group: 'Rhizel',
+  },
+  { id: 'read_file', label: 'Read files', description: 'Open the source file and lines a failing call points at.', group: 'Code' },
+  { id: 'search_code', label: 'Search code', description: 'Find callers, definitions and similar code paths.', group: 'Code' },
+  { id: 'list_commits', label: 'Recent commits', description: 'Changes to the affected files since the error started.', group: 'Code' },
+  { id: 'blame', label: 'Blame', description: 'Who last changed a line, and in which pull request.', group: 'Code' },
+  {
+    id: 'run_tests',
+    label: 'Run tests',
+    description: 'Run the repository tests in a sandbox to verify a fix.',
+    group: 'Actions',
+    writes: true,
+  },
+  {
+    id: 'open_pull_request',
+    label: 'Open pull requests',
+    description: 'Push a branch with the fix and open a pull request.',
+    group: 'Actions',
+    writes: true,
+  },
+  {
+    id: 'comment_incident',
+    label: 'Comment on incidents',
+    description: 'Add the findings to the linked incident.',
+    group: 'Actions',
+    writes: true,
+  },
+];
+
+export const DEFAULT_AGENT: AgentConfig = {
+  enabled: false,
+  triggers: { 'new-error-group': true, regression: true, 'slo-breach': false, incident: true, manual: true },
+  tools: Object.fromEntries(AGENT_TOOLS.map((t) => [t.id, !t.writes || t.id === 'comment_incident'])) as Record<AgentToolId, boolean>,
+  autonomy: 'suggest-fix',
+  requireApproval: true,
+  pullRequests: { branchPrefix: 'rhizel/fix-', reviewers: '', labels: 'rhizel, ai-fix', draft: true },
+  limits: { maxToolCalls: 40, maxMinutes: 10, maxRunsPerDay: 20 },
+  environments: ['production'],
+};
+
+export const CONFIG_DEFAULTS = {
+  digest: DEFAULT_DIGEST,
+  ai: DEFAULT_AI,
+  mcp: DEFAULT_MCP,
+  security: DEFAULT_SECURITY,
+  agent: DEFAULT_AGENT,
+} as const;
 export type ConfigKey = keyof typeof CONFIG_DEFAULTS;
 export type ConfigOf<K extends ConfigKey> = (typeof CONFIG_DEFAULTS)[K];
 
@@ -129,5 +211,7 @@ export function mergeConfig<K extends ConfigKey>(key: K, raw: unknown): ConfigOf
     const b = base[k];
     out[k] = b && typeof b === 'object' && !Array.isArray(b) && v && typeof v === 'object' ? { ...b, ...(v as object) } : v;
   }
+  // providers removed from the list fall back to the default instead of an unknown id
+  if (key === 'ai' && !AI_PROVIDER_IDS.includes(out.provider as AiProvider)) out.provider = DEFAULT_AI.provider;
   return out as unknown as ConfigOf<K>;
 }

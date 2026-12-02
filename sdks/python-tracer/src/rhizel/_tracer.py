@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 from ._capture import Limits, approx_size, capture, serialize
 from ._context import ActiveTrace, SiblingGroup, TraceContext, current, new_id
 from ._errors import to_span_error
+from ._secrets import no_scrub, scrub_secrets
 from ._exporter import Exporter
 from ._options import Options, cached_matcher, host_matcher, matcher, resolve_options
 
@@ -79,7 +80,14 @@ class Tracer:
 
     def _apply(self) -> None:
         o = self.opts
-        self.limits = Limits(o.max_depth, o.max_string_length, o.max_array_length, o.max_object_keys, cached_matcher(o.redact_keys))
+        self.limits = Limits(
+            o.max_depth,
+            o.max_string_length,
+            o.max_array_length,
+            o.max_object_keys,
+            cached_matcher(o.redact_keys),
+            scrub_secrets if o.redact_values else no_scrub,
+        )
         self.is_ignored_method = matcher(o.ignore_methods)
         self.propagates_to = host_matcher(o.propagate_to)
 
@@ -222,12 +230,24 @@ class Tracer:
         trace.record["valuesTruncated"] = True
         return False
 
+    def _scrub_error(self, err: Dict[str, Any]) -> Dict[str, Any]:
+        err["message"] = self.limits.scrub(str(err.get("message", "")))
+        if err.get("stack"):
+            err["stack"] = self.limits.scrub(err["stack"])
+        return err
+
     def capture_args(self, trace: ActiveTrace, span: Dict[str, Any], args: List[Any]) -> None:
         if not self.opts.capture_args or not self._has_budget(trace, span):
             return
         values = []
         types_ = []
-        for a in args:
+        params = span.get("params") or []
+        for i, a in enumerate(args):
+            # a parameter named like a secret (token, authorization, password…) is redacted whatever its value
+            if i < len(params) and params[i] and self.limits.redact(params[i]):
+                values.append("[REDACTED]")
+                types_.append("str")
+                continue
             v, t = self.capture(a)
             values.append(v)
             types_.append(t or "Any")
@@ -240,7 +260,7 @@ class Tracer:
         span["duration"] = max(0.0, _now_ms(trace) - span["start"])
         if error is not None:
             span["status"] = "error"
-            span["error"] = to_span_error(error)
+            span["error"] = self._scrub_error(to_span_error(error))
             return
         span["status"] = "ok"
         # Python functions without a return statement return None; record it like any other value
@@ -270,7 +290,7 @@ class Tracer:
         if logs is not None and len(logs) >= self.opts.max_logs_per_span:
             span["droppedLogs"] = span.get("droppedLogs", 0) + 1
             return True
-        entry: Dict[str, Any] = {"t": _now_ms(ctx.trace), "level": level, "message": message}
+        entry: Dict[str, Any] = {"t": _now_ms(ctx.trace), "level": level, "message": self.limits.scrub(message)}
         if has_data:
             entry["data"] = self.serialize(data)
         if logs is None:

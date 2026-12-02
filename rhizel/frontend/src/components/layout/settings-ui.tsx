@@ -6,6 +6,12 @@ import { cn } from '@/lib/utils';
 
 /** Building blocks shared by the Settings and Admin pages. */
 
+/** Page body for every Settings, Admin and AI page: one 64rem column, centred. */
+export function SettingsPage({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn('mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8', className)}>{children}</div>;
+}
+
+/** A settings group: title and description above the card that holds the controls. */
 export function Section({
   title,
   description,
@@ -18,20 +24,22 @@ export function Section({
   footer?: React.ReactNode;
 }) {
   return (
-    <Card className="overflow-hidden">
-      <div className="border-b px-5 py-4">
-        <div className="text-sm font-semibold">{title}</div>
-        {description && <div className="mt-0.5 text-xs text-muted-foreground">{description}</div>}
-      </div>
-      <div className="space-y-4 px-5 py-4">{children}</div>
-      {footer && <div className="flex items-center justify-end gap-2 border-t bg-muted/30 px-5 py-3">{footer}</div>}
-    </Card>
+    <section className="space-y-3">
+      <header className="px-0.5">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        {description && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>}
+      </header>
+      <Card className="overflow-hidden">
+        <div className="space-y-5 px-5 py-5">{children}</div>
+        {footer && <div className="flex items-center justify-end gap-2 border-t bg-muted/30 px-5 py-3">{footer}</div>}
+      </Card>
+    </section>
   );
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
-    <div className="grid gap-1.5 sm:grid-cols-[200px_1fr] sm:items-center sm:gap-6">
+    <div className="grid gap-1.5 sm:grid-cols-[220px_minmax(0,1fr)] sm:items-center sm:gap-8">
       <div>
         <div className="text-sm font-medium">{label}</div>
         {hint && <div className="text-xs text-muted-foreground">{hint}</div>}

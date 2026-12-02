@@ -328,15 +328,19 @@ export interface DigestConfig {
 
 /* ------------------------- AI & MCP (UI layout) ------------------------ */
 
-export type AiProvider = 'anthropic' | 'openai' | 'azure-openai' | 'bedrock' | 'ollama' | 'openai-compatible';
+export type AiProvider = 'bedrock' | 'vertex' | 'bifrost';
 export type AiFeatureId = 'explain-failure' | 'incident-draft' | 'nl-search' | 'explain-slowdown' | 'generate-tests' | 'error-summary';
 
 export interface AiConfig {
   enabled: boolean;
   provider: AiProvider;
   model: string;
-  /** for self-hosted / compatible endpoints */
+  /** Bifrost gateway URL */
   baseUrl: string;
+  /** AWS region (Bedrock) or Google Cloud location (Vertex AI) */
+  region: string;
+  /** Google Cloud project (Vertex AI) */
+  projectId: string;
   features: Record<AiFeatureId, boolean>;
   privacy: {
     /** run the tracer's redaction again on the server before sending */
@@ -361,6 +365,93 @@ export type McpToolId =
   | 'get_metrics'
   | 'list_slos'
   | 'list_incidents';
+
+/** A repository the RCA agent may read (and open pull requests against) for one application. */
+/** A GitHub repository that holds (part of) an application's code. */
+export interface RepositorySource {
+  id: string;
+  kind: 'repository';
+  /** owner/name; access comes from the GitHub credentials on the server */
+  repo: string;
+  branch: string;
+  /** sub-folders of a monorepo that hold this application's code; empty = whole repository */
+  paths: string[];
+  /** let agents open pull requests here (otherwise read-only) */
+  allowPullRequests: boolean;
+}
+
+/** An external API the application calls, so agents can tell a downstream failure from a bug. */
+export interface ApiSource {
+  id: string;
+  kind: 'api';
+  name: string;
+  baseUrl: string;
+  /** OpenAPI document or reference docs */
+  docsUrl: string;
+}
+
+/** A runbook or document agents may read and link to. */
+export interface RunbookSource {
+  id: string;
+  kind: 'runbook';
+  title: string;
+  url: string;
+}
+
+export type AppSource = RepositorySource | ApiSource | RunbookSource;
+export type AppSourceKind = AppSource['kind'];
+
+export type ProjectType = 'backend' | 'frontend' | 'worker' | 'library' | 'other';
+
+/** One deployable part of an application (a backend, a frontend, a worker…) and what agents may read for it. */
+export interface AppProject {
+  id: string;
+  /** usually the SDK `project` name, so traces can be matched to it */
+  name: string;
+  type: ProjectType;
+  sources: AppSource[];
+}
+
+/** Everything agents may read for one application (as the SDK reports it). */
+export interface ApplicationSources {
+  application: string;
+  projects: AppProject[];
+}
+
+/** GET /api/ai/sources */
+export interface SourcesResponse {
+  applications: ApplicationSources[];
+  canEdit: boolean;
+  githubConnected: boolean;
+}
+
+export type AgentTrigger = 'new-error-group' | 'regression' | 'slo-breach' | 'incident' | 'manual';
+export type AgentToolId =
+  | 'search_traces'
+  | 'get_trace'
+  | 'get_error_group'
+  | 'read_file'
+  | 'search_code'
+  | 'list_commits'
+  | 'blame'
+  | 'run_tests'
+  | 'open_pull_request'
+  | 'comment_incident';
+
+/** Root cause analysis agent (the agent itself is not built yet; this is its configuration). */
+export interface AgentConfig {
+  enabled: boolean;
+  triggers: Record<AgentTrigger, boolean>;
+  tools: Record<AgentToolId, boolean>;
+  /** how far the agent may go on its own */
+  autonomy: 'report' | 'suggest-fix' | 'draft-pr';
+  /** a person approves before any pull request is opened */
+  requireApproval: boolean;
+  pullRequests: { branchPrefix: string; reviewers: string; labels: string; draft: boolean };
+  limits: { maxToolCalls: number; maxMinutes: number; maxRunsPerDay: number };
+  /** environments the agent investigates (empty = all) */
+  environments: string[];
+}
 
 export interface McpConfig {
   enabled: boolean;
@@ -415,4 +506,58 @@ export interface SecurityConfig {
   /** how long a login lasts without activity */
   sessionDays: number;
   minPasswordLength: number;
+}
+
+/* ------------------------------ agent runs ------------------------------ */
+
+export type AgentId = 'rca';
+export type AgentRunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+/** what a finished run produced */
+export type AgentRunOutcome = 'root-cause' | 'fix-suggested' | 'pr-opened' | 'no-cause';
+export type AgentRunSubject = 'error-group' | 'trace' | 'incident' | 'slo';
+
+/** One investigation by an agent. `trigger` is 'manual' when a person started it, with `triggeredBy` set. */
+export interface AgentRun {
+  id: string;
+  agent: AgentId;
+  trigger: AgentTrigger;
+  triggeredBy?: { id?: string; name: string };
+  application?: string;
+  subjectType: AgentRunSubject;
+  subjectId: string;
+  /** human label, e.g. "TypeError in PriceMapper.toDto" */
+  subjectLabel: string;
+  status: AgentRunStatus;
+  outcome?: AgentRunOutcome;
+  summary?: string;
+  /** 0–1 */
+  confidence?: number;
+  prUrl?: string;
+  toolCalls: number;
+  error?: string;
+  createdAt: number;
+  startedAt?: number;
+  finishedAt?: number;
+  /** finishedAt − startedAt, when both are known */
+  durationMs?: number;
+}
+
+export interface AgentRunStep {
+  seq: number;
+  tool: string;
+  input: unknown;
+  output?: string;
+  durationMs?: number;
+  at: number;
+}
+
+export type AgentRunSort = 'created' | 'duration' | 'status' | 'application' | 'toolCalls';
+
+export interface AgentRunPage {
+  runs: AgentRun[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** values present in the data, for filter menus */
+  facets: { applications: string[]; triggeredBy: string[] };
 }
