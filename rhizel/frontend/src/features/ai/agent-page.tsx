@@ -13,7 +13,8 @@ import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
 import { useConfigDraft, useConfigValue } from '@/lib/use-config';
 import { AGENT_TOOLS, AGENT_TRIGGERS } from '@rhizel/shared/config-defaults';
-import type { AgentConfig } from '@rhizel/shared/api-types';
+import type { AgentConfig, SourcesResponse } from '@rhizel/shared/api-types';
+import { useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
 
 const OUTPUTS: { id: AgentConfig['autonomy']; label: string; hint: string }[] = [
@@ -79,10 +80,10 @@ function SideField({ label, children }: { label: string; children: React.ReactNo
 function AgentInner() {
   const { draft: cfg, update, dirty, save, saving, discard } = useConfigDraft('agent');
   const { config: ai } = useConfigValue('ai');
-  const { config: sources } = useConfigValue('sources');
+  const { data: sources } = useResource<SourcesResponse>('/api/ai/sources');
   const facets = useFacets();
   const environments = facets?.environments ?? ['production'];
-  const repoCount = sources.applications.reduce(
+  const repoCount = (sources?.applications ?? []).reduce(
     (n, a) => n + a.projects.reduce((m, p) => m + p.sources.filter((s) => s.kind === 'repository').length, 0),
     0,
   );

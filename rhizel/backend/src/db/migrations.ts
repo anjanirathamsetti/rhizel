@@ -224,6 +224,116 @@ export const MIGRATIONS: { id: number; name: string; sql: string }[] = [
     name: 'rename stacklens_meta to rhizel_meta',
     sql: `alter table if exists stacklens_meta rename to rhizel_meta;`,
   },
+  {
+    id: 7,
+    name: 'agent runs and application sources',
+    sql: /* sql */ `
+      -- one row per agent investigation; manual runs keep who started them, even after the user is deleted
+      create table agent_runs (
+        id                text primary key,
+        agent             text not null,
+        trigger           text not null,
+        triggered_by_id   text references users (id) on delete set null,
+        triggered_by_name text,
+        application       text,
+        subject_type      text not null,
+        subject_id        text not null,
+        subject_label     text not null,
+        status            text not null default 'queued'
+                          check (status in ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
+        outcome           text,
+        summary           text,
+        confidence        real,
+        pr_url            text,
+        tool_calls        integer not null default 0,
+        error             text,
+        created_at        timestamptz not null default now(),
+        started_at        timestamptz,
+        finished_at       timestamptz,
+        check (trigger <> 'manual' or triggered_by_name is not null)
+      );
+      create index agent_runs_created_idx on agent_runs (created_at desc, id desc);
+      create index agent_runs_status_idx  on agent_runs (status, created_at desc);
+      create index agent_runs_app_idx     on agent_runs (application, created_at desc);
+      create index agent_runs_subject_idx on agent_runs (subject_type, subject_id);
+
+      create table agent_run_steps (
+        run_id       text not null references agent_runs (id) on delete cascade,
+        seq          integer not null,
+        tool         text not null,
+        input        jsonb not null default '{}'::jsonb,
+        output       text,
+        duration_ms  double precision,
+        at           timestamptz not null default now(),
+        primary key (run_id, seq)
+      );
+
+      -- the parts of an application (backend, frontend, worker…) and what agents may read for each
+      create table source_projects (
+        id          text primary key,
+        application text not null,
+        name        text not null,
+        type        text not null check (type in ('backend', 'frontend', 'worker', 'library', 'other')),
+        position    integer not null default 0,
+        updated_at  timestamptz not null default now(),
+        unique (application, name)
+      );
+      create index source_projects_app_idx on source_projects (application, position);
+
+      create table project_sources (
+        id          text primary key,
+        project_id  text not null references source_projects (id) on delete cascade,
+        kind        text not null check (kind in ('repository', 'api', 'runbook')),
+        position    integer not null default 0,
+        repo        text,                       -- owner/name for repositories, so agents can look projects up by repo
+        details     jsonb not null default '{}'::jsonb
+      );
+      create index project_sources_project_idx on project_sources (project_id, position);
+      create index project_sources_repo_idx    on project_sources (lower(repo)) where repo is not null;
+
+      -- move sources saved as a settings document (with or without the project layer) into the tables
+      with apps as (
+        select a.value as app, a.ordinality as app_pos
+        from app_config c, jsonb_array_elements(coalesce(c.value -> 'applications', '[]'::jsonb)) with ordinality a
+        where c.key = 'sources' and jsonb_typeof(a.value -> 'application') = 'string'
+      ),
+      projects as (
+        select a.app ->> 'application' as application, p.value as project, p.ordinality - 1 as pos
+        from apps a,
+             jsonb_array_elements(
+               case
+                 when jsonb_typeof(a.app -> 'projects') = 'array' then a.app -> 'projects'
+                 when jsonb_array_length(coalesce(a.app -> 'sources', '[]'::jsonb)) > 0 then jsonb_build_array(
+                   jsonb_build_object('id', (a.app ->> 'application') || '-main', 'name', a.app ->> 'application',
+                                      'type', 'backend', 'sources', a.app -> 'sources'))
+                 else '[]'::jsonb
+               end
+             ) with ordinality p
+      ),
+      inserted as (
+        insert into source_projects (id, application, name, type, position)
+        select coalesce(project ->> 'id', md5(application || (project ->> 'name'))), application, project ->> 'name',
+               case when project ->> 'type' in ('backend', 'frontend', 'worker', 'library', 'other') then project ->> 'type' else 'backend' end,
+               pos
+        from projects
+        where coalesce(project ->> 'name', '') <> ''
+        on conflict do nothing
+        returning id
+      )
+      insert into project_sources (id, project_id, kind, position, repo, details)
+      select coalesce(s.value ->> 'id', md5(p.application || (p.project ->> 'name') || s.ordinality::text)),
+             coalesce(p.project ->> 'id', md5(p.application || (p.project ->> 'name'))),
+             s.value ->> 'kind', s.ordinality - 1,
+             case when s.value ->> 'kind' = 'repository' then s.value ->> 'repo' end,
+             s.value - 'id' - 'kind'
+      from projects p, jsonb_array_elements(coalesce(p.project -> 'sources', '[]'::jsonb)) with ordinality s
+      where s.value ->> 'kind' in ('repository', 'api', 'runbook')
+        and coalesce(p.project ->> 'id', md5(p.application || (p.project ->> 'name'))) in (select id from inserted)
+      on conflict do nothing;
+
+      delete from app_config where key in ('sources', 'repos');
+    `,
+  },
 ];
 
 const LOCK_ID = 7_041_912; // arbitrary, stable

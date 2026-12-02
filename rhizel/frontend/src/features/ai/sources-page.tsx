@@ -32,12 +32,11 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
 import { Tooltip } from '@/components/ui/tooltip';
-import { useConfigValue } from '@/lib/use-config';
-import { sendJson, setCached } from '@/lib/use-resource';
+import { sendJson, useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
-import type { AppProject, AppSource, AppSourceKind, ApplicationSources, ProjectType, SourcesConfig } from '@rhizel/shared/api-types';
+import type { AppProject, AppSource, AppSourceKind, ApplicationSources, ProjectType, SourcesResponse } from '@rhizel/shared/api-types';
 
-const URL = '/api/config/sources';
+const URL = '/api/ai/sources';
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const HTTP = /^https?:\/\/\S+$/;
 
@@ -654,18 +653,15 @@ function ExpandedRow({ entry }: { entry: ApplicationSources }) {
 /* ---------------------------------- page ---------------------------------- */
 
 export default function SourcesPage() {
-  const { config, extras, loading } = useConfigValue('sources');
+  const { data, loading, reload } = useResource<SourcesResponse>(URL);
   const facets = useFacets();
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<ApplicationSources | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const githubConnected = !!extras.githubConnected;
+  const githubConnected = !!data?.githubConnected;
+  const applications = useMemo(() => data?.applications ?? [], [data]);
 
-  // `projects ?? []` guards against a cached response from before the project layer existed
-  const byApp = useMemo(
-    () => new Map(config.applications.map((a) => [a.application, { ...a, projects: a.projects ?? [] }])),
-    [config.applications],
-  );
+  const byApp = useMemo(() => new Map(applications.map((a) => [a.application, a])), [applications]);
   const rows = useMemo(() => {
     const names = new Set([...(facets?.applications ?? []), ...byApp.keys()]);
     return [...names]
@@ -673,22 +669,20 @@ export default function SourcesPage() {
       .filter((n) => n.toLowerCase().includes(query.trim().toLowerCase()))
       .map((n) => byApp.get(n) ?? { application: n, projects: [] });
   }, [facets, byApp, query]);
-  const configured = config.applications.length;
+  const configured = applications.length;
   const projectSuggestions = (app: string) =>
     Object.entries(facets?.projectApps ?? {})
       .filter(([, apps]) => apps.includes(app))
       .map(([p]) => p);
 
-  const persist = async (applications: ApplicationSources[]) => {
-    const r = await sendJson<{ config: SourcesConfig }>(URL, 'PUT', { config: { applications } });
-    setCached(URL, { ...extras, ...r });
-  };
   const upsert = async (entry: ApplicationSources) => {
-    await persist([...config.applications.filter((a) => a.application !== entry.application), entry]);
+    await sendJson(`${URL}/${encodeURIComponent(entry.application)}`, 'PUT', { projects: entry.projects });
+    await reload();
     toast(`Saved ${entry.application}`);
   };
   const remove = (app: string) =>
-    persist(config.applications.filter((a) => a.application !== app))
+    sendJson(`${URL}/${encodeURIComponent(app)}`, 'DELETE')
+      .then(() => reload())
       .then(() => {
         setEditing(null);
         toast(`Removed sources for ${app}`);
@@ -873,7 +867,7 @@ export default function SourcesPage() {
             initial={editing}
             knownApps={facets?.applications ?? []}
             projectSuggestions={projectSuggestions}
-            taken={new Set(config.applications.map((a) => a.application))}
+            taken={new Set(applications.map((a) => a.application))}
             onClose={() => setEditing(null)}
             onSave={upsert}
             onRemove={byApp.has(editing.application) ? () => remove(editing.application) : undefined}

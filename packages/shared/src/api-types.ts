@@ -418,8 +418,11 @@ export interface ApplicationSources {
   projects: AppProject[];
 }
 
-export interface SourcesConfig {
+/** GET /api/ai/sources */
+export interface SourcesResponse {
   applications: ApplicationSources[];
+  canEdit: boolean;
+  githubConnected: boolean;
 }
 
 export type AgentTrigger = 'new-error-group' | 'regression' | 'slo-breach' | 'incident' | 'manual';
@@ -503,4 +506,58 @@ export interface SecurityConfig {
   /** how long a login lasts without activity */
   sessionDays: number;
   minPasswordLength: number;
+}
+
+/* ------------------------------ agent runs ------------------------------ */
+
+export type AgentId = 'rca';
+export type AgentRunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+/** what a finished run produced */
+export type AgentRunOutcome = 'root-cause' | 'fix-suggested' | 'pr-opened' | 'no-cause';
+export type AgentRunSubject = 'error-group' | 'trace' | 'incident' | 'slo';
+
+/** One investigation by an agent. `trigger` is 'manual' when a person started it, with `triggeredBy` set. */
+export interface AgentRun {
+  id: string;
+  agent: AgentId;
+  trigger: AgentTrigger;
+  triggeredBy?: { id?: string; name: string };
+  application?: string;
+  subjectType: AgentRunSubject;
+  subjectId: string;
+  /** human label, e.g. "TypeError in PriceMapper.toDto" */
+  subjectLabel: string;
+  status: AgentRunStatus;
+  outcome?: AgentRunOutcome;
+  summary?: string;
+  /** 0–1 */
+  confidence?: number;
+  prUrl?: string;
+  toolCalls: number;
+  error?: string;
+  createdAt: number;
+  startedAt?: number;
+  finishedAt?: number;
+  /** finishedAt − startedAt, when both are known */
+  durationMs?: number;
+}
+
+export interface AgentRunStep {
+  seq: number;
+  tool: string;
+  input: unknown;
+  output?: string;
+  durationMs?: number;
+  at: number;
+}
+
+export type AgentRunSort = 'created' | 'duration' | 'status' | 'application' | 'toolCalls';
+
+export interface AgentRunPage {
+  runs: AgentRun[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** values present in the data, for filter menus */
+  facets: { applications: string[]; triggeredBy: string[] };
 }
