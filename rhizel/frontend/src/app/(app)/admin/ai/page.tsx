@@ -1,5 +1,6 @@
-import type { Metadata } from 'next';
+import { redirect } from 'next/navigation';
 
-export const metadata: Metadata = { title: 'AI assistant · Admin' };
-
-export { default } from '@/features/ai/ai-page';
+/** The model settings moved to the AI area. */
+export default function LegacyAiSettings() {
+  redirect('/ai/models');
+}

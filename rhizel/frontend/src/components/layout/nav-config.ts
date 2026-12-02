@@ -1,6 +1,9 @@
 import {
   Activity,
+  Bot,
   BookOpen,
+  Boxes,
+  FolderGit2,
   Bug,
   Flame,
   Gauge,
@@ -12,6 +15,7 @@ import {
   Settings,
   ShieldCheck,
   Siren,
+  Sparkles,
   Target,
   type LucideIcon,
 } from 'lucide-react';
@@ -32,6 +36,8 @@ export interface NavGroup {
   label: string;
   icon: LucideIcon;
   items: NavItem[];
+  /** only shown to admins */
+  adminOnly?: boolean;
 }
 
 export const NAV_GROUPS: NavGroup[] = [
@@ -56,6 +62,17 @@ export const NAV_GROUPS: NavGroup[] = [
       { href: '/digest', label: 'Daily digest', icon: Newspaper, keywords: 'summary report slack' },
     ],
   },
+  {
+    id: 'ai',
+    label: 'AI',
+    icon: Sparkles,
+    adminOnly: true,
+    items: [
+      { href: '/ai/agents', label: 'Agents', icon: Bot, keywords: 'rca root cause investigate automation' },
+      { href: '/ai/models', label: 'Models', icon: Boxes, keywords: 'bedrock vertex bifrost provider llm' },
+      { href: '/ai/repositories', label: 'Repositories', icon: FolderGit2, keywords: 'github code repos source' },
+    ],
+  },
 ];
 
 /** Pinned above the icon row (team settings included, for admins). Setup, theme and sign out are icons below it. */
@@ -71,7 +88,7 @@ export const BOTTOM_LINKS: (NavItem & { shortcut?: string; match: string[] })[] 
 ];
 
 /** Pages that don't take the global filters (time range, app, user) along. */
-export const UNFILTERED = ['/setup', '/settings', '/admin'];
+export const UNFILTERED = ['/setup', '/settings', '/admin', '/ai'];
 
 export const ACCOUNT_ITEMS: NavItem[] = [
   { href: '/settings?tab=profile', label: 'Settings', icon: Settings, keywords: 'profile password appearance theme thresholds' },

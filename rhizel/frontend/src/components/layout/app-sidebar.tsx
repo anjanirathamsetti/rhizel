@@ -11,7 +11,7 @@ import { BOTTOM_LINKS, NAV_GROUPS, UNFILTERED, isActive, type NavItem } from '@/
 import { useFilters } from '@/lib/url-filters';
 import { normalizeQuery, useSavedViews } from '@/lib/saved-views';
 import { initials, useSettings } from '@/lib/settings-context';
-import { signOut, useCurrentUser } from '@/lib/current-user';
+import { signOut, useCan, useCurrentUser } from '@/lib/current-user';
 import { cn } from '@/lib/utils';
 
 /* ------------------------------- state hooks ------------------------------- */
@@ -336,9 +336,10 @@ function FooterIcons({ collapsed }: { collapsed: boolean }) {
 
 function Nav({ collapsed }: { collapsed: boolean }) {
   const pathname = usePathname();
+  const isAdmin = useCan('admin');
   return (
     <nav className={cn('flex-1 overflow-y-auto overflow-x-hidden pb-3', collapsed ? 'space-y-2 px-2' : 'space-y-1.5 px-3')}>
-      {NAV_GROUPS.map((g) => (
+      {NAV_GROUPS.filter((g) => isAdmin || !g.adminOnly).map((g) => (
         <NavSection
           key={g.id}
           id={g.id}

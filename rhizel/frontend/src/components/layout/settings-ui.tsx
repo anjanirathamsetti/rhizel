@@ -6,15 +6,12 @@ import { cn } from '@/lib/utils';
 
 /** Building blocks shared by the Settings and Admin pages. */
 
-/** Page body for every Settings and Admin page: one 76rem column, centred. */
+/** Page body for every Settings, Admin and AI page: one 64rem column, centred. */
 export function SettingsPage({ children, className }: { children: React.ReactNode; className?: string }) {
-  return <div className={cn('mx-auto w-full max-w-[76rem] space-y-6 px-6 py-8', className)}>{children}</div>;
+  return <div className={cn('mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8', className)}>{children}</div>;
 }
 
-/**
- * A settings group. On wide screens the title and description sit in a left column and the card
- * holds the controls; on narrow screens they stack above the card.
- */
+/** A settings group: title and description above the card that holds the controls. */
 export function Section({
   title,
   description,
@@ -27,10 +24,10 @@ export function Section({
   footer?: React.ReactNode;
 }) {
   return (
-    <section className="grid gap-3 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
-      <header className="lg:pt-1">
+    <section className="space-y-3">
+      <header className="px-0.5">
         <h2 className="text-sm font-semibold">{title}</h2>
-        {description && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>}
+        {description && <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{description}</p>}
       </header>
       <Card className="overflow-hidden">
         <div className="space-y-5 px-5 py-5">{children}</div>

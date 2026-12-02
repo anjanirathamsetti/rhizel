@@ -58,7 +58,7 @@ export function AiNotice({ state, reason, className }: { state: AiAvailability; 
       <div className="min-w-0 flex-1">
         {reason}{' '}
         {isAdmin ? (
-          <Link href="/admin/ai" className="font-medium text-brand hover:underline">
+          <Link href="/ai/models" className="font-medium text-brand hover:underline">
             {state === 'preview' ? 'AI settings' : 'Set up AI'}
           </Link>
         ) : (

@@ -328,15 +328,19 @@ export interface DigestConfig {
 
 /* ------------------------- AI & MCP (UI layout) ------------------------ */
 
-export type AiProvider = 'anthropic' | 'openai' | 'azure-openai' | 'bedrock' | 'ollama' | 'openai-compatible';
+export type AiProvider = 'bedrock' | 'vertex' | 'bifrost';
 export type AiFeatureId = 'explain-failure' | 'incident-draft' | 'nl-search' | 'explain-slowdown' | 'generate-tests' | 'error-summary';
 
 export interface AiConfig {
   enabled: boolean;
   provider: AiProvider;
   model: string;
-  /** for self-hosted / compatible endpoints */
+  /** Bifrost gateway URL */
   baseUrl: string;
+  /** AWS region (Bedrock) or Google Cloud location (Vertex AI) */
+  region: string;
+  /** Google Cloud project (Vertex AI) */
+  projectId: string;
   features: Record<AiFeatureId, boolean>;
   privacy: {
     /** run the tracer's redaction again on the server before sending */
@@ -361,6 +365,60 @@ export type McpToolId =
   | 'get_metrics'
   | 'list_slos'
   | 'list_incidents';
+
+/** A repository the RCA agent may read (and open pull requests against) for one application. */
+export interface RepoMapping {
+  id: string;
+  /** Rhizel application name, as reported by the SDK */
+  application: string;
+  /** owner/name on the configured GitHub host */
+  repo: string;
+  branch: string;
+  /** sub-folders of a monorepo that hold this application's code; empty = whole repository */
+  paths: string[];
+  /** let the agent open pull requests here (otherwise read-only) */
+  allowPullRequests: boolean;
+}
+
+export interface ReposConfig {
+  github: {
+    /** github.com, or the host of a GitHub Enterprise Server */
+    host: string;
+    /** how Rhizel authenticates; credentials are read from the server environment */
+    auth: 'app' | 'token';
+    /** organisation to suggest repositories from */
+    org: string;
+  };
+  mappings: RepoMapping[];
+}
+
+export type AgentTrigger = 'new-error-group' | 'regression' | 'slo-breach' | 'incident' | 'manual';
+export type AgentToolId =
+  | 'search_traces'
+  | 'get_trace'
+  | 'get_error_group'
+  | 'read_file'
+  | 'search_code'
+  | 'list_commits'
+  | 'blame'
+  | 'run_tests'
+  | 'open_pull_request'
+  | 'comment_incident';
+
+/** Root cause analysis agent (the agent itself is not built yet; this is its configuration). */
+export interface AgentConfig {
+  enabled: boolean;
+  triggers: Record<AgentTrigger, boolean>;
+  tools: Record<AgentToolId, boolean>;
+  /** how far the agent may go on its own */
+  autonomy: 'report' | 'suggest-fix' | 'draft-pr';
+  /** a person approves before any pull request is opened */
+  requireApproval: boolean;
+  pullRequests: { branchPrefix: string; reviewers: string; labels: string; draft: boolean };
+  limits: { maxToolCalls: number; maxMinutes: number; maxRunsPerDay: number };
+  /** environments the agent investigates (empty = all) */
+  environments: string[];
+}
 
 export interface McpConfig {
   enabled: boolean;

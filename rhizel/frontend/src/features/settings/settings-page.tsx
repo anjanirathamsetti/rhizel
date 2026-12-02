@@ -343,7 +343,7 @@ function SettingsInner() {
         <SettingsMobileNav />
         <PageHeader title="Settings" description="Your account and preferences" />
         <div className="flex-1 overflow-y-auto">
-          <div className="mx-auto w-full max-w-[76rem] space-y-6 px-6 py-8">
+          <div className="mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8">
             {tab === 'profile' && <ProfileTab />}
             {tab === 'appearance' && <AppearanceTab />}
             {tab === 'thresholds' && <ThresholdsTab />}

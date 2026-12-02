@@ -25,7 +25,7 @@ export function DataPage() {
     <>
       <PageHeader title="Data & storage" description="Database, retention and stored traces" />
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[76rem] space-y-6 px-6 py-8">
+        <div className="mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8">
           <DataTab info={info} reload={load} />
         </div>
       </div>
@@ -39,7 +39,7 @@ export function IntegrationsPage() {
     <>
       <PageHeader title="Integrations" description="ServiceNow, the trace collector and digest delivery" />
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[76rem] space-y-6 px-6 py-8">
+        <div className="mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8">
           <IntegrationsTab info={info} />
           <Section title="Daily digest" description="Slack or webhook delivery of the daily summary.">
             <div className="flex items-center justify-between gap-4">

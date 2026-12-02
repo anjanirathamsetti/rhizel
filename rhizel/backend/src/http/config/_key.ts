@@ -10,7 +10,15 @@ type Ctx = { params: Promise<{ key: string }> };
 /** Facts the UI needs alongside a config document (never secrets). */
 function extras(key: string, user: AuthUser) {
   const canEdit = hasRole(user, 'admin');
-  if (key === 'ai') return { canEdit, apiKeySet: !!env.ai.apiKey, backendAvailable: false };
+  if (key === 'ai')
+    return {
+      canEdit,
+      apiKeySet: !!env.ai.apiKey,
+      credentials: { bedrock: env.ai.awsCredentials, vertex: env.ai.gcpCredentials, bifrost: !!env.ai.apiKey },
+      backendAvailable: false,
+    };
+  if (key === 'repos') return { canEdit, github: { token: !!env.github.token, app: !!(env.github.appId && env.github.appPrivateKey) } };
+  if (key === 'agent') return { canEdit, agentAvailable: false };
   if (key === 'mcp') return { canEdit, serverAvailable: false };
   if (key === 'digest') return { canEdit, publicUrl: env.publicUrl ?? null };
   return { canEdit };
@@ -20,6 +28,40 @@ function extras(key: string, user: AuthUser) {
 function forUser(key: string, config: Record<string, unknown>, user: AuthUser) {
   if (key === 'digest' && !hasRole(user, 'admin')) return { ...config, webhookUrl: config.webhookUrl ? '••••••••' : '' };
   return config;
+}
+
+const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+const HOST = /^[a-z0-9.-]+(:\d+)?$/i;
+
+/** Field checks beyond the shape mergeConfig enforces. Returns a message for the first problem. */
+function validate(key: string, c: Record<string, unknown>): string | undefined {
+  if (key === 'ai') {
+    if (c.provider !== undefined && !['bedrock', 'vertex', 'bifrost'].includes(String(c.provider))) return 'Unknown AI provider';
+    if (c.baseUrl && !/^https?:\/\/\S+$/.test(String(c.baseUrl))) return 'Gateway URL must start with http:// or https://';
+  }
+  if (key === 'repos') {
+    const gh = (c.github ?? {}) as Record<string, unknown>;
+    if (gh.host !== undefined && !HOST.test(String(gh.host))) return 'GitHub host must be a host name like github.com';
+    const maps = Array.isArray(c.mappings) ? (c.mappings as Record<string, unknown>[]) : [];
+    if (maps.length > 200) return 'At most 200 repository mappings';
+    const seen = new Set<string>();
+    for (const m of maps) {
+      if (!String(m.application ?? '').trim()) return 'Every mapping needs an application';
+      if (!REPO.test(String(m.repo ?? ''))) return `"${String(m.repo ?? '')}" is not owner/name`;
+      const k = `${m.application}|${m.repo}`;
+      if (seen.has(k)) return `${m.repo} is already mapped to ${m.application}`;
+      seen.add(k);
+    }
+  }
+  if (key === 'agent') {
+    const l = (c.limits ?? {}) as Record<string, unknown>;
+    if (l.maxToolCalls !== undefined && !(Number(l.maxToolCalls) >= 5 && Number(l.maxToolCalls) <= 200))
+      return 'Tool calls per run must be 5–200';
+    if (l.maxMinutes !== undefined && !(Number(l.maxMinutes) >= 1 && Number(l.maxMinutes) <= 60)) return 'Run time must be 1–60 minutes';
+    if (l.maxRunsPerDay !== undefined && !(Number(l.maxRunsPerDay) >= 1 && Number(l.maxRunsPerDay) <= 500))
+      return 'Runs per day must be 1–500';
+  }
+  return undefined;
 }
 
 /** Team-wide settings: everyone signed in can read them, only admins can change them. */
@@ -36,7 +78,8 @@ export const PUT = withAuth<Ctx>('admin', async (req, { params, user }) => {
   const body = (await req.json().catch(() => null)) as { config?: unknown } | null;
   if (!body || typeof body.config !== 'object' || body.config === null || Array.isArray(body.config))
     return Response.json({ error: 'body must be { config: object }' }, { status: 400 });
-  if (JSON.stringify(body.config).length > 16_384) return Response.json({ error: 'config too large' }, { status: 413 });
+  if (JSON.stringify(body.config).length > (key === 'repos' ? 65_536 : 16_384))
+    return Response.json({ error: 'config too large' }, { status: 413 });
   if (key === 'security') {
     const s = body.config as Record<string, unknown>;
     if (s.sessionDays !== undefined && !(Number(s.sessionDays) >= 1 && Number(s.sessionDays) <= 90))
@@ -44,6 +87,8 @@ export const PUT = withAuth<Ctx>('admin', async (req, { params, user }) => {
     if (s.minPasswordLength !== undefined && !(Number(s.minPasswordLength) >= 8 && Number(s.minPasswordLength) <= 64))
       return Response.json({ error: 'Minimum password length must be 8–64' }, { status: 400 });
   }
+  const problem = validate(key, body.config as Record<string, unknown>);
+  if (problem) return Response.json({ error: problem }, { status: 400 });
   const saved = (await saveConfig(key, body.config)) as unknown as Record<string, unknown>;
   await audit(user, `settings.${key}.updated`, key);
   return Response.json({ config: forUser(key, saved, user), ...extras(key, user) });

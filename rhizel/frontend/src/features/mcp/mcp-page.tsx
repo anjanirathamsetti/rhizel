@@ -146,7 +146,7 @@ function McpInner() {
         </Badge>
       </PageHeader>
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[76rem] space-y-6 px-6 py-8">
+        <div className="mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8">
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-5 bg-gradient-to-br from-viz/[0.07] via-transparent to-violet-500/[0.05] p-6">
               <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary text-primary-foreground">

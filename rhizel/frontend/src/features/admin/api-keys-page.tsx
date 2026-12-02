@@ -157,7 +157,7 @@ export default function ApiKeysPage() {
         </Button>
       </PageHeader>
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[76rem] space-y-6 px-6 py-8">
+        <div className="mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8">
           <Card className={cn('flex items-start gap-4 p-4', !required && 'border-warning/40')}>
             <div
               className={cn(

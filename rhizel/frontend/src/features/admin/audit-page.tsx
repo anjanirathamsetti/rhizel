@@ -36,7 +36,7 @@ export default function AuditPage() {
         <ExportPdfButton report="admin/audit" params={{ q: query, hideSignIns }} />
       </PageHeader>
       <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-[76rem] space-y-6 px-6 py-8">
+        <div className="mx-auto w-full max-w-[64rem] space-y-6 px-6 py-8">
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-3 border-b p-3">
               <Input

@@ -71,5 +71,20 @@ export const env = {
   ai: {
     /** API key for the AI provider chosen in the UI. Kept server-side only; the UI only learns whether it is set. */
     apiKey: str('RHIZEL_AI_API_KEY'),
+    /** Whether the standard cloud credential sources are present (values are never read or exposed). */
+    awsCredentials: !!(
+      str('AWS_ACCESS_KEY_ID') ||
+      str('AWS_PROFILE') ||
+      str('AWS_ROLE_ARN') ||
+      str('AWS_WEB_IDENTITY_TOKEN_FILE') ||
+      str('AWS_CONTAINER_CREDENTIALS_RELATIVE_URI')
+    ),
+    gcpCredentials: !!(str('GOOGLE_APPLICATION_CREDENTIALS') || str('GOOGLE_CLOUD_PROJECT')),
+  },
+  github: {
+    /** Personal access / fine-grained token, or a GitHub App (id + private key). Server-side only. */
+    token: str('RHIZEL_GITHUB_TOKEN'),
+    appId: str('RHIZEL_GITHUB_APP_ID'),
+    appPrivateKey: str('RHIZEL_GITHUB_APP_PRIVATE_KEY'),
   },
 } as const;
