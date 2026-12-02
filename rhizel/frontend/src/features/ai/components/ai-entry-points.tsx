@@ -6,7 +6,7 @@ import { Select } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Tooltip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-import { AiBadge, AiMark, AiNotice, AiPanel, ExampleFrame, useAiFeature } from '@/features/ai/components/ai-primitives';
+import { AiBadge, AiInlineAction, AiMark, AiNotice, AiPanel, ExampleFrame, useAiFeature } from '@/features/ai/components/ai-primitives';
 
 /* --------------------------- Trace detail panels --------------------------- */
 
@@ -21,12 +21,12 @@ function ExampleSection({ title, children }: { title: string; children: React.Re
 
 const code = (s: string) => <code className="rounded bg-muted px-1 py-0.5 font-mono text-[12px]">{s}</code>;
 
-export function ExplainFailurePanel() {
+export function ExplainFailureInline() {
   return (
-    <AiPanel
+    <AiInlineAction
       feature="explain-failure"
-      title="Explain this failure"
-      description="Root cause and a suggested fix, from this call tree and the values each call received."
+      label="Explain with AI"
+      hint="root cause and a suggested fix from this call tree and its values"
       action="Explain"
       example={
         <div className="space-y-3">
@@ -59,12 +59,12 @@ export function ExplainFailurePanel() {
   );
 }
 
-export function ExplainSlowdownPanel() {
+export function ExplainSlowdownInline() {
   return (
-    <AiPanel
+    <AiInlineAction
       feature="explain-slowdown"
-      title="Explain this slowdown"
-      description="Compares this request with a typical one for the same route and explains the difference."
+      label="Explain the slowdown"
+      hint="compares this request with a typical one for the same route"
       action="Compare & explain"
       example={
         <div className="space-y-3">

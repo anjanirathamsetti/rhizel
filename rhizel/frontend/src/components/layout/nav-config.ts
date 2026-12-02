@@ -70,7 +70,7 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { href: '/ai/agents', label: 'Agents', icon: Bot, keywords: 'rca root cause investigate automation' },
       { href: '/ai/models', label: 'Models', icon: Boxes, keywords: 'bedrock vertex bifrost provider llm' },
-      { href: '/ai/repositories', label: 'Repositories', icon: FolderGit2, keywords: 'github code repos source' },
+      { href: '/ai/sources', label: 'Sources', icon: FolderGit2, keywords: 'github code repos repositories external api runbook' },
     ],
   },
 ];

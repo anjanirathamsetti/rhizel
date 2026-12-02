@@ -1,10 +1,9 @@
 'use client';
 import { Suspense } from 'react';
-import { Check, CircleDashed, Construction, KeyRound, PlugZap } from 'lucide-react';
+import { Construction, KeyRound, PlugZap } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { SaveBar } from '@/components/layout/save-bar';
 import { Section, SettingsPage } from '@/components/layout/settings-ui';
-import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -15,14 +14,12 @@ import { useConfigDraft } from '@/lib/use-config';
 import { AI_FEATURES } from '@rhizel/shared/config-defaults';
 import { cn } from '@/lib/utils';
 import type { AiProvider } from '@rhizel/shared/api-types';
-import { AiMark } from '@/features/ai/components/ai-primitives';
 import { ProviderLogo } from '@/features/ai/components/provider-logo';
 
 interface ProviderMeta {
   id: AiProvider;
   label: string;
   tagline: string;
-  points: string[];
   model: string;
   /** where credentials come from, shown under the connection fields */
   credentials: React.ReactNode;
@@ -33,7 +30,6 @@ const PROVIDERS: ProviderMeta[] = [
     id: 'bedrock',
     label: 'Amazon Bedrock',
     tagline: 'Claude and other models in your AWS account',
-    points: ['Data stays in your AWS account and region', 'IAM roles, no API keys to rotate'],
     model: 'anthropic.claude-opus-5-5',
     credentials: (
       <>
@@ -46,7 +42,6 @@ const PROVIDERS: ProviderMeta[] = [
     id: 'vertex',
     label: 'Google Vertex AI',
     tagline: 'Claude and Gemini models in your Google Cloud project',
-    points: ['Data stays in your Google Cloud project', 'Service accounts and Workload Identity'],
     model: 'claude-opus-5-5',
     credentials: (
       <>
@@ -59,7 +54,6 @@ const PROVIDERS: ProviderMeta[] = [
     id: 'bifrost',
     label: 'Bifrost',
     tagline: 'Your LLM gateway: routing, fallbacks and budgets',
-    points: ['One endpoint for every provider you run', 'Keys, quotas and failover stay in the gateway'],
     model: 'anthropic/claude-opus-5-5',
     credentials: (
       <>
@@ -104,60 +98,31 @@ function LabeledInput({ label, children, hint }: { label: string; children: Reac
   );
 }
 
-function Step({ done, label, detail }: { done: boolean; label: string; detail: React.ReactNode }) {
-  return (
-    <div className="flex items-start gap-2.5">
-      {done ? (
-        <span className="mt-0.5 grid size-4.5 shrink-0 place-items-center rounded-full bg-success text-white">
-          <Check className="size-3" />
-        </span>
-      ) : (
-        <CircleDashed className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" />
-      )}
-      <div className="min-w-0">
-        <div className={cn('text-sm font-medium', done && 'text-muted-foreground line-through decoration-muted-foreground/40')}>
-          {label}
-        </div>
-        <div className="text-xs text-muted-foreground">{detail}</div>
-      </div>
-    </div>
-  );
-}
-
-function ProviderCard({ p, selected, onSelect }: { p: ProviderMeta; selected: boolean; onSelect: () => void }) {
+function ProviderOption({ p, selected, onSelect }: { p: ProviderMeta; selected: boolean; onSelect: () => void }) {
   return (
     <button
       type="button"
+      role="radio"
+      aria-checked={selected}
       onClick={onSelect}
-      aria-pressed={selected}
       className={cn(
-        'group relative flex flex-col gap-3 rounded-xl border bg-card p-4 text-left transition-all cursor-pointer hover:border-foreground/20 hover:shadow-sm',
+        'flex cursor-pointer items-center gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:border-foreground/20',
         selected && 'border-brand/60 bg-brand/[0.04] ring-1 ring-brand/30',
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <ProviderLogo provider={p.id} />
-        <span
-          className={cn(
-            'grid size-5 place-items-center rounded-full border transition-colors',
-            selected ? 'border-brand bg-brand text-background' : 'border-border text-transparent group-hover:border-foreground/30',
-          )}
-        >
-          <Check className="size-3" />
-        </span>
-      </div>
-      <div>
-        <div className="text-sm font-semibold">{p.label}</div>
-        <div className="mt-0.5 text-xs text-muted-foreground">{p.tagline}</div>
-      </div>
-      <ul className="space-y-1 text-[11.5px] text-muted-foreground">
-        {p.points.map((pt) => (
-          <li key={pt} className="flex items-start gap-1.5">
-            <Check className="mt-0.5 size-3 shrink-0 text-success" />
-            {pt}
-          </li>
-        ))}
-      </ul>
+      <ProviderLogo provider={p.id} className="size-9" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">{p.label}</span>
+        <span className="block text-[11.5px] leading-snug text-muted-foreground">{p.tagline}</span>
+      </span>
+      <span
+        className={cn(
+          'grid size-4 shrink-0 place-items-center rounded-full border',
+          selected ? 'border-brand bg-brand' : 'border-muted-foreground/40',
+        )}
+      >
+        {selected && <span className="size-1.5 rounded-full bg-white" />}
+      </span>
     </button>
   );
 }
@@ -167,9 +132,6 @@ function AiInner() {
   const creds = (extras.credentials ?? {}) as Partial<Record<AiProvider, boolean>>;
   const provider = PROVIDERS.find((p) => p.id === cfg.provider) ?? PROVIDERS[0];
   const credentialsFound = creds[provider.id] === true;
-  const enabledFeatures = AI_FEATURES.filter((f) => cfg.features[f.id]).length;
-  const connectionDone =
-    !!cfg.model && (provider.id === 'bedrock' ? !!cfg.region : provider.id === 'vertex' ? !!cfg.projectId : !!cfg.baseUrl);
 
   const choose = (id: AiProvider) =>
     update((c) =>
@@ -181,82 +143,37 @@ function AiInner() {
   return (
     <>
       <PageHeader title="Models" description="The model behind Rhizel's AI features and agents">
-        <Badge tone={cfg.enabled ? 'brand' : 'neutral'}>
-          <span className={cn('size-1.5 rounded-full', cfg.enabled ? 'bg-viz' : 'bg-muted-foreground/50')} />
-          {cfg.enabled ? 'Turned on' : 'Off'}
+        <Badge tone="neutral">
+          <Construction className="size-3" /> Preview
         </Badge>
+        <label className="flex items-center gap-2 text-sm font-medium">
+          <Switch checked={cfg.enabled} onCheckedChange={(enabled) => update({ enabled })} aria-label="Turn on AI features" />
+          AI {cfg.enabled ? 'on' : 'off'}
+        </label>
       </PageHeader>
       <div className="flex-1 overflow-y-auto">
         <SettingsPage>
-          {/* Overview */}
-          <Card className="overflow-hidden">
-            <div className="grid gap-6 bg-gradient-to-br from-violet-500/[0.06] via-transparent to-viz/[0.05] p-6 md:grid-cols-[minmax(0,1fr)_300px]">
-              <div>
-                <AiMark className="mb-3 size-10 rounded-xl" />
-                <h2 className="text-lg font-semibold tracking-tight">Bring your own model, keep data in your cloud</h2>
-                <p className="mt-1.5 max-w-xl text-sm text-muted-foreground">
-                  Rhizel sends redacted call trees to the model you choose here: Amazon Bedrock or Google Vertex AI in your own account, or
-                  your Bifrost gateway. Every AI feature and agent uses this connection.
-                </p>
-                <div className="mt-4 flex items-center gap-3">
-                  <Switch checked={cfg.enabled} onCheckedChange={(enabled) => update({ enabled })} aria-label="Turn on AI features" />
-                  <span className="text-sm font-medium">Turn on AI features</span>
-                </div>
-              </div>
-              <div className="space-y-3 rounded-lg border bg-card/70 p-4">
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Setup</div>
-                <Step
-                  done={connectionDone}
-                  label="Connect a provider"
-                  detail={connectionDone ? `${provider.label} · ${cfg.model}` : 'Choose one below and fill in its details'}
-                />
-                <Step
-                  done={credentialsFound}
-                  label="Credentials on the server"
-                  detail={credentialsFound ? 'Found in the server environment' : 'See the connection notes below'}
-                />
-                <Step
-                  done={cfg.enabled && enabledFeatures > 0}
-                  label="Turn on features"
-                  detail={`${enabledFeatures} of ${AI_FEATURES.length} selected`}
-                />
-              </div>
-            </div>
-            <div className="flex items-start gap-2 border-t bg-amber-500/[0.06] px-5 py-2.5 text-xs text-amber-800 dark:text-amber-200">
-              <Construction className="mt-px size-3.5 shrink-0" />
-              <span>
-                <b>Preview.</b> The AI backend isn’t built yet. These settings are saved, and every AI button in the app shows where its
-                answer will appear.
-              </span>
-            </div>
-          </Card>
-
           <Section
             title="Provider"
-            description="Where model requests go. Credentials never leave the server and are never stored by Rhizel."
-          >
-            <div className="grid gap-3 md:grid-cols-3">
-              {PROVIDERS.map((p) => (
-                <ProviderCard key={p.id} p={p} selected={cfg.provider === p.id} onSelect={() => choose(p.id)} />
-              ))}
-            </div>
-          </Section>
-
-          <Section
-            title="Connection"
-            description={`How Rhizel reaches ${provider.label}.`}
+            description="Rhizel sends redacted call trees to this provider. Credentials stay on the server and are never stored by Rhizel."
             footer={
-              <Button variant="outline" size="sm" onClick={() => toast('Connection tests arrive with the AI backend')}>
-                <PlugZap /> Test connection
-              </Button>
+              <>
+                <span className="mr-auto flex items-center gap-1.5 text-xs">
+                  <KeyRound className={cn('size-3.5', credentialsFound ? 'text-success' : 'text-muted-foreground')} />
+                  <span className={credentialsFound ? 'text-success' : 'text-muted-foreground'}>
+                    {credentialsFound ? 'Credentials found on the server' : 'No credentials on the server yet'}
+                  </span>
+                </span>
+                <Button variant="outline" size="sm" onClick={() => toast('Connection tests arrive with the AI backend')}>
+                  <PlugZap /> Test connection
+                </Button>
+              </>
             }
           >
-            <div className="flex items-center gap-3">
-              <ProviderLogo provider={provider.id} className="size-8 p-1.5" />
-              <div className="min-w-0">
-                <div className="text-sm font-semibold">{provider.label}</div>
-                <div className="text-xs text-muted-foreground">{provider.tagline}</div>
-              </div>
+            <div className="grid gap-2 md:grid-cols-3" role="radiogroup" aria-label="Provider">
+              {PROVIDERS.map((p) => (
+                <ProviderOption key={p.id} p={p} selected={cfg.provider === p.id} onSelect={() => choose(p.id)} />
+              ))}
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               {provider.id === 'bedrock' && (
@@ -313,15 +230,7 @@ function AiInner() {
                 />
               </LabeledInput>
             </div>
-            <div className="flex items-start gap-3 rounded-md border bg-muted/30 px-3 py-2.5">
-              <KeyRound className={cn('mt-0.5 size-4 shrink-0', credentialsFound ? 'text-success' : 'text-muted-foreground')} />
-              <div className="text-xs leading-relaxed">
-                <span className={cn('font-medium', credentialsFound && 'text-success')}>
-                  {credentialsFound ? 'Credentials found on the server.' : 'No credentials found on the server yet.'}
-                </span>{' '}
-                <span className="text-muted-foreground">{provider.credentials}</span>
-              </div>
-            </div>
+            {!credentialsFound && <p className="text-xs leading-relaxed text-muted-foreground">{provider.credentials}</p>}
           </Section>
 
           <Section title="Features" description="Which AI actions appear in the app. Each one uses the connection above.">

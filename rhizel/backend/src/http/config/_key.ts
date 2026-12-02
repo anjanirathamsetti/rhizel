@@ -17,7 +17,7 @@ function extras(key: string, user: AuthUser) {
       credentials: { bedrock: env.ai.awsCredentials, vertex: env.ai.gcpCredentials, bifrost: !!env.ai.apiKey },
       backendAvailable: false,
     };
-  if (key === 'repos') return { canEdit, github: { token: !!env.github.token, app: !!(env.github.appId && env.github.appPrivateKey) } };
+  if (key === 'sources') return { canEdit, githubConnected: !!(env.github.token || (env.github.appId && env.github.appPrivateKey)) };
   if (key === 'agent') return { canEdit, agentAvailable: false };
   if (key === 'mcp') return { canEdit, serverAvailable: false };
   if (key === 'digest') return { canEdit, publicUrl: env.publicUrl ?? null };
@@ -31,7 +31,7 @@ function forUser(key: string, config: Record<string, unknown>, user: AuthUser) {
 }
 
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const HOST = /^[a-z0-9.-]+(:\d+)?$/i;
+const URL_RE = /^https?:\/\/\S+$/;
 
 /** Field checks beyond the shape mergeConfig enforces. Returns a message for the first problem. */
 function validate(key: string, c: Record<string, unknown>): string | undefined {
@@ -39,18 +39,31 @@ function validate(key: string, c: Record<string, unknown>): string | undefined {
     if (c.provider !== undefined && !['bedrock', 'vertex', 'bifrost'].includes(String(c.provider))) return 'Unknown AI provider';
     if (c.baseUrl && !/^https?:\/\/\S+$/.test(String(c.baseUrl))) return 'Gateway URL must start with http:// or https://';
   }
-  if (key === 'repos') {
-    const gh = (c.github ?? {}) as Record<string, unknown>;
-    if (gh.host !== undefined && !HOST.test(String(gh.host))) return 'GitHub host must be a host name like github.com';
-    const maps = Array.isArray(c.mappings) ? (c.mappings as Record<string, unknown>[]) : [];
-    if (maps.length > 200) return 'At most 200 repository mappings';
-    const seen = new Set<string>();
-    for (const m of maps) {
-      if (!String(m.application ?? '').trim()) return 'Every mapping needs an application';
-      if (!REPO.test(String(m.repo ?? ''))) return `"${String(m.repo ?? '')}" is not owner/name`;
-      const k = `${m.application}|${m.repo}`;
-      if (seen.has(k)) return `${m.repo} is already mapped to ${m.application}`;
-      seen.add(k);
+  if (key === 'sources') {
+    const apps = Array.isArray(c.applications) ? (c.applications as Record<string, unknown>[]) : [];
+    if (apps.length > 500) return 'At most 500 applications';
+    const names = new Set<string>();
+    for (const a of apps) {
+      const name = String(a.application ?? '').trim();
+      if (!name) return 'Every entry needs an application';
+      if (names.has(name)) return `${name} is listed twice`;
+      names.add(name);
+      const sources = Array.isArray(a.sources) ? (a.sources as Record<string, unknown>[]) : [];
+      if (sources.length > 50) return `${name}: at most 50 sources`;
+      const seen = new Set<string>();
+      for (const s of sources) {
+        if (s.kind === 'repository') {
+          if (!REPO.test(String(s.repo ?? ''))) return `${name}: "${String(s.repo ?? '')}" is not owner/name`;
+          if (seen.has(`r:${s.repo}`)) return `${name}: ${s.repo} is listed twice`;
+          seen.add(`r:${s.repo}`);
+        } else if (s.kind === 'api') {
+          if (!String(s.name ?? '').trim()) return `${name}: every external API needs a name`;
+          if (!URL_RE.test(String(s.baseUrl ?? ''))) return `${name}: ${String(s.name)} needs an http(s) base URL`;
+          if (s.docsUrl && !URL_RE.test(String(s.docsUrl))) return `${name}: docs link must be an http(s) URL`;
+        } else if (s.kind === 'runbook') {
+          if (!URL_RE.test(String(s.url ?? ''))) return `${name}: runbook link must be an http(s) URL`;
+        } else return `${name}: unknown source type`;
+      }
     }
   }
   if (key === 'agent') {
@@ -78,7 +91,7 @@ export const PUT = withAuth<Ctx>('admin', async (req, { params, user }) => {
   const body = (await req.json().catch(() => null)) as { config?: unknown } | null;
   if (!body || typeof body.config !== 'object' || body.config === null || Array.isArray(body.config))
     return Response.json({ error: 'body must be { config: object }' }, { status: 400 });
-  if (JSON.stringify(body.config).length > (key === 'repos' ? 65_536 : 16_384))
+  if (JSON.stringify(body.config).length > (key === 'sources' ? 262_144 : 16_384))
     return Response.json({ error: 'config too large' }, { status: 413 });
   if (key === 'security') {
     const s = body.config as Record<string, unknown>;

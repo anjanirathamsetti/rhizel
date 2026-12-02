@@ -1,113 +1,135 @@
 'use client';
 import Link from 'next/link';
-import { ArrowRight, Check, CircleDashed, Gauge, GitCompareArrows, type LucideIcon, NotebookPen, Workflow } from 'lucide-react';
+import { ArrowRight, Check, CircleDashed, Gauge, GitCompareArrows, History, type LucideIcon, NotebookPen, Workflow } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { SettingsPage } from '@/components/layout/settings-ui';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Switch } from '@/components/ui/switch';
+import { toast } from '@/components/ui/toast';
 import { useConfigValue } from '@/lib/use-config';
-import { cn } from '@/lib/utils';
+import { sendJson, setCached } from '@/lib/use-resource';
+import { AGENT_TRIGGERS } from '@rhizel/shared/config-defaults';
+import type { AgentConfig } from '@rhizel/shared/api-types';
 
-interface AgentMeta {
-  id: string;
-  name: string;
-  description: string;
-  icon: LucideIcon;
-  tint: string;
-  href?: string;
-}
+const PROVIDER_LABEL: Record<string, string> = { bedrock: 'Amazon Bedrock', vertex: 'Vertex AI', bifrost: 'Bifrost' };
 
-/** Every agent Rhizel offers. Those without a page are planned and shown so the roadmap is visible. */
-const AGENTS: AgentMeta[] = [
-  {
-    id: 'rca',
-    name: 'RCA agent',
-    description: 'Investigates an error on its own: root cause, the exact line, and a proposed fix or draft pull request.',
-    icon: Workflow,
-    tint: 'text-violet-600 dark:text-violet-400 bg-violet-500/10',
-    href: '/ai/agents/rca',
-  },
-  {
-    id: 'incident-scribe',
-    name: 'Incident scribe',
-    description: 'Keeps an open incident updated with impact, timeline and findings, and drafts the postmortem.',
-    icon: NotebookPen,
-    tint: 'text-sky-600 dark:text-sky-400 bg-sky-500/10',
-  },
-  {
-    id: 'release-watch',
-    name: 'Release watch',
-    description: 'Compares errors and latency before and after each deploy and flags the release that caused a change.',
-    icon: GitCompareArrows,
-    tint: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10',
-  },
-  {
-    id: 'perf-tuner',
-    name: 'Performance tuner',
-    description: 'Finds the hottest slow functions and queries and proposes targeted optimisations.',
-    icon: Gauge,
-    tint: 'text-amber-600 dark:text-amber-400 bg-amber-500/10',
-  },
+const SHORT_TRIGGER: Record<string, string> = {
+  'new-error-group': 'new errors',
+  regression: 'regressions',
+  'slo-breach': 'SLO breaches',
+  incident: 'new incidents',
+  manual: 'on request',
+};
+
+const PLANNED: { name: string; description: string; icon: LucideIcon }[] = [
+  { name: 'Incident scribe', description: 'Keeps open incidents updated and drafts the postmortem.', icon: NotebookPen },
+  { name: 'Release watch', description: 'Flags the deploy that changed errors or latency.', icon: GitCompareArrows },
+  { name: 'Performance tuner', description: 'Proposes fixes for the slowest functions and queries.', icon: Gauge },
 ];
 
-function AgentCard({ a, enabled }: { a: AgentMeta; enabled?: boolean }) {
-  const planned = !a.href;
-  const body = (
-    <Card className={cn('flex h-full flex-col gap-3 p-5 transition-colors', !planned && 'hover:border-foreground/20')}>
-      <div className="flex items-start justify-between gap-3">
-        <span className={cn('grid size-9 place-items-center rounded-lg', a.tint)}>
-          <a.icon className="size-[18px]" />
-        </span>
-        {planned ? (
-          <Badge tone="neutral">Planned</Badge>
-        ) : (
-          <Badge tone={enabled ? 'brand' : 'neutral'}>
-            {enabled ? <Check className="size-3" /> : <CircleDashed className="size-3" />}
-            {enabled ? 'On' : 'Off'}
-          </Badge>
-        )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="text-sm font-semibold">{a.name}</div>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{a.description}</p>
-      </div>
-      {!planned && (
-        <span className="inline-flex items-center gap-1 text-xs font-medium text-brand">
-          Configure <ArrowRight className="size-3.5" />
-        </span>
-      )}
-    </Card>
-  );
-  return planned ? (
-    <div className="opacity-75">{body}</div>
-  ) : (
-    <Link href={a.href!} className="block">
-      {body}
+function Ready({ ok, label, href }: { ok: boolean; label: string; href: string }) {
+  return (
+    <Link href={href} className="inline-flex items-center gap-1.5 text-xs hover:underline">
+      {ok ? <Check className="size-3.5 text-success" /> : <CircleDashed className="size-3.5 text-muted-foreground" />}
+      <span className={ok ? 'text-foreground' : 'text-muted-foreground'}>{label}</span>
     </Link>
   );
 }
 
 export default function AgentsPage() {
-  const { config: agent } = useConfigValue('agent');
+  const { config: agent, extras } = useConfigValue('agent');
   const { config: ai } = useConfigValue('ai');
+  const { config: sources } = useConfigValue('sources');
+  const appCount = sources.applications.filter((a) => a.sources.length).length;
+  const triggers = AGENT_TRIGGERS.filter((t) => agent.triggers[t.id]).map((t) => SHORT_TRIGGER[t.id] ?? t.label);
+
+  const toggle = (enabled: boolean) =>
+    sendJson<{ config: AgentConfig }>('/api/config/agent', 'PUT', { config: { ...agent, enabled } })
+      .then((r) => {
+        setCached('/api/config/agent', { ...extras, ...r });
+        toast(enabled ? 'RCA agent turned on' : 'RCA agent turned off');
+      })
+      .catch((e: Error) => toast(e.message, 'error'));
+
   return (
     <>
-      <PageHeader title="Agents" description="AI agents that investigate and act on your telemetry" />
+      <PageHeader title="Agents" description="AI agents that investigate and act on your telemetry">
+        <div className="hidden items-center gap-4 sm:flex">
+          <Ready ok={!!ai.model} label={ai.model ? PROVIDER_LABEL[ai.provider] : 'Connect a model'} href="/ai/models" />
+          <Ready
+            ok={appCount > 0}
+            label={appCount ? `Sources for ${appCount} ${appCount === 1 ? 'app' : 'apps'}` : 'Add sources'}
+            href="/ai/sources"
+          />
+        </div>
+      </PageHeader>
       <div className="flex-1 overflow-y-auto">
         <SettingsPage>
-          {!ai.model && (
-            <div className="flex items-center justify-between gap-3 rounded-lg border bg-muted/30 px-4 py-3 text-xs">
-              <span className="text-muted-foreground">Agents need a model before they can run.</span>
-              <Link href="/ai/models" className="font-medium text-brand hover:underline">
-                Connect a model
-              </Link>
+          <Card className="overflow-hidden">
+            <div className="flex flex-wrap items-center gap-4 p-4">
+              <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
+                <Workflow className="size-5" />
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <Link href="/ai/agents/rca" className="text-sm font-semibold hover:underline">
+                    RCA agent
+                  </Link>
+                  <Badge tone="neutral">Preview</Badge>
+                </div>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  Finds the root cause of an error and the exact line, then proposes a fix or a draft pull request.
+                </p>
+                <p className="mt-1.5 text-[11px] text-muted-foreground">
+                  {triggers.length ? `Runs on ${triggers.join(', ')}` : 'No triggers selected'}
+                </p>
+              </div>
+              <div className="flex items-center gap-3">
+                <Switch checked={agent.enabled} onCheckedChange={toggle} aria-label="Turn on the RCA agent" />
+                <Link href="/ai/agents/rca">
+                  <Button size="sm" variant="outline">
+                    Configure <ArrowRight />
+                  </Button>
+                </Link>
+              </div>
             </div>
-          )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            {AGENTS.map((a) => (
-              <AgentCard key={a.id} a={a} enabled={a.id === 'rca' ? agent.enabled : undefined} />
-            ))}
-          </div>
+          </Card>
+
+          <section className="space-y-3">
+            <h2 className="px-0.5 text-sm font-semibold">Recent runs</h2>
+            <Card className="overflow-hidden">
+              <div className="grid grid-cols-[1.2fr_2fr_1fr_0.8fr] border-b bg-muted/40 px-4 py-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                <span>Agent</span>
+                <span>Investigated</span>
+                <span>Result</span>
+                <span className="text-right">When</span>
+              </div>
+              <div className="flex flex-col items-center gap-1.5 px-4 py-10 text-center">
+                <History className="size-5 text-muted-foreground" />
+                <div className="text-sm font-medium">No runs yet</div>
+                <div className="max-w-sm text-xs text-muted-foreground">
+                  Each investigation will appear here with its root cause, the exact line and any pull request it opened.
+                </div>
+              </div>
+            </Card>
+          </section>
+
+          <section className="space-y-3">
+            <h2 className="px-0.5 text-sm font-semibold">Coming next</h2>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {PLANNED.map((p) => (
+                <div key={p.name} className="flex items-start gap-3 rounded-lg border border-dashed p-3">
+                  <p.icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{p.name}</div>
+                    <div className="text-xs text-muted-foreground">{p.description}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
         </SettingsPage>
       </div>
     </>

@@ -146,3 +146,60 @@ export function AiPanel({
     </Card>
   );
 }
+
+/**
+ * A one-line AI action that sits inside another card (for example under the error in a trace).
+ * When AI is off it shows a short link instead of a disabled button and a separate notice.
+ */
+export function AiInlineAction({
+  feature,
+  label,
+  hint,
+  action,
+  example,
+}: {
+  feature: AiFeatureId;
+  label: string;
+  hint: string;
+  action: string;
+  example?: React.ReactNode;
+}) {
+  const { state, reason } = useAiFeature(feature);
+  const isAdmin = useCan('admin');
+  const [tried, setTried] = useState(false);
+  const [showExample, setShowExample] = useState(false);
+  return (
+    <div className="space-y-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <AiMark className="size-6" />
+        <div className="min-w-0 flex-1 text-xs">
+          <span className="font-medium text-foreground">{label}</span>
+          <span className="text-muted-foreground"> · {tried && state === 'preview' ? reason : state === 'preview' ? hint : reason}</span>
+        </div>
+        <div className="flex items-center gap-1">
+          {example && (
+            <Button variant="ghost" size="sm" onClick={() => setShowExample((v) => !v)}>
+              {showExample ? <EyeOff /> : <Eye />} Example
+            </Button>
+          )}
+          {state === 'preview' ? (
+            <Button
+              size="sm"
+              className="bg-gradient-to-r from-violet-600 to-viz text-white hover:opacity-90"
+              onClick={() => setTried(true)}
+            >
+              <Sparkles /> {action}
+            </Button>
+          ) : isAdmin ? (
+            <Link href="/ai/models">
+              <Button size="sm" variant="outline">
+                Set up AI
+              </Button>
+            </Link>
+          ) : null}
+        </div>
+      </div>
+      {showExample && example && <ExampleFrame>{example}</ExampleFrame>}
+    </div>
+  );
+}

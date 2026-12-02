@@ -367,29 +367,48 @@ export type McpToolId =
   | 'list_incidents';
 
 /** A repository the RCA agent may read (and open pull requests against) for one application. */
-export interface RepoMapping {
+/** A GitHub repository that holds (part of) an application's code. */
+export interface RepositorySource {
   id: string;
-  /** Rhizel application name, as reported by the SDK */
-  application: string;
-  /** owner/name on the configured GitHub host */
+  kind: 'repository';
+  /** owner/name; access comes from the GitHub credentials on the server */
   repo: string;
   branch: string;
   /** sub-folders of a monorepo that hold this application's code; empty = whole repository */
   paths: string[];
-  /** let the agent open pull requests here (otherwise read-only) */
+  /** let agents open pull requests here (otherwise read-only) */
   allowPullRequests: boolean;
 }
 
-export interface ReposConfig {
-  github: {
-    /** github.com, or the host of a GitHub Enterprise Server */
-    host: string;
-    /** how Rhizel authenticates; credentials are read from the server environment */
-    auth: 'app' | 'token';
-    /** organisation to suggest repositories from */
-    org: string;
-  };
-  mappings: RepoMapping[];
+/** An external API the application calls, so agents can tell a downstream failure from a bug. */
+export interface ApiSource {
+  id: string;
+  kind: 'api';
+  name: string;
+  baseUrl: string;
+  /** OpenAPI document or reference docs */
+  docsUrl: string;
+}
+
+/** A runbook or document agents may read and link to. */
+export interface RunbookSource {
+  id: string;
+  kind: 'runbook';
+  title: string;
+  url: string;
+}
+
+export type AppSource = RepositorySource | ApiSource | RunbookSource;
+export type AppSourceKind = AppSource['kind'];
+
+/** Everything agents may read for one application (as the SDK reports it). */
+export interface ApplicationSources {
+  application: string;
+  sources: AppSource[];
+}
+
+export interface SourcesConfig {
+  applications: ApplicationSources[];
 }
 
 export type AgentTrigger = 'new-error-group' | 'regression' | 'slo-breach' | 'incident' | 'manual';

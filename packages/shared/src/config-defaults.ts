@@ -8,7 +8,7 @@ import type {
   DigestConfig,
   McpConfig,
   McpToolId,
-  ReposConfig,
+  SourcesConfig,
   SecurityConfig,
 } from './api-types';
 
@@ -131,10 +131,7 @@ export const DEFAULT_SECURITY: SecurityConfig = {
 
 export const AI_PROVIDER_IDS: AiProvider[] = ['bedrock', 'vertex', 'bifrost'];
 
-export const DEFAULT_REPOS: ReposConfig = {
-  github: { host: 'github.com', auth: 'app', org: '' },
-  mappings: [],
-};
+export const DEFAULT_SOURCES: SourcesConfig = { applications: [] };
 
 export const AGENT_TRIGGERS: { id: AgentTrigger; label: string; description: string }[] = [
   { id: 'new-error-group', label: 'A new kind of error appears', description: 'First occurrence of an error group in production.' },
@@ -202,7 +199,7 @@ export const CONFIG_DEFAULTS = {
   ai: DEFAULT_AI,
   mcp: DEFAULT_MCP,
   security: DEFAULT_SECURITY,
-  repos: DEFAULT_REPOS,
+  sources: DEFAULT_SOURCES,
   agent: DEFAULT_AGENT,
 } as const;
 export type ConfigKey = keyof typeof CONFIG_DEFAULTS;
