@@ -69,6 +69,17 @@ export const env = {
   },
 
   ai: {
+    /**
+     * Shared secret the Python AI worker sends as `Authorization: Bearer …` to `/api/internal/ai/*`.
+     * Unset → the internal API is switched off (404). Use a long random value; never expose it to browsers.
+     */
+    serviceToken: str('RHIZEL_AI_SERVICE_TOKEN'),
+    /** How long a claimed run stays locked to a worker without a heartbeat before another worker may take it. */
+    leaseSeconds: int('RHIZEL_AI_LEASE_SECONDS', 60, 10),
+    /** Claims per run before it is marked failed (worker crashes and retryable errors both count). */
+    maxAttempts: int('RHIZEL_AI_MAX_ATTEMPTS', 3),
+    /** Days to keep checkpoints of finished runs (the run, its steps and usage stay). */
+    checkpointRetentionDays: int('RHIZEL_AI_CHECKPOINT_RETENTION_DAYS', 7),
     /** API key for the AI provider chosen in the UI. Kept server-side only; the UI only learns whether it is set. */
     apiKey: str('RHIZEL_AI_API_KEY'),
     /**
@@ -107,6 +118,12 @@ export const env = {
       str('AWS_CONTAINER_CREDENTIALS_RELATIVE_URI')
     ),
     gcpCredentials: !!(str('GOOGLE_APPLICATION_CREDENTIALS') || str('GOOGLE_CLOUD_PROJECT')),
+  },
+  cache: {
+    /** Prefix that keeps environments apart when they share one cache server (e.g. `prod`, `staging`). */
+    namespace: str('RHIZEL_CACHE_NAMESPACE') ?? 'default',
+    /** Entries kept by the in-process cache before the least recently used are dropped. */
+    maxEntries: int('RHIZEL_CACHE_MAX_ENTRIES', 5000),
   },
   github: {
     /** Personal access / fine-grained token, or a GitHub App (id + private key). Server-side only. */

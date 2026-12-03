@@ -49,6 +49,10 @@ The image runs as a non-root user, keeps data in the `/data` volume, and has a `
 | `RHIZEL_ADMIN_EMAIL` / `RHIZEL_ADMIN_PASSWORD` | – | Creates the first admin at startup when no account exists |
 | `RHIZEL_TRUST_PROXY` | off | Set to `1` behind a reverse proxy that overwrites `X-Forwarded-For`, so sign-in rate limits and the audit log use the real client address |
 | `RHIZEL_AI_API_KEY` | – | Key for the AI provider chosen in Admin → AI assistant |
+| `RHIZEL_AI_SERVICE_TOKEN` | – (internal API off) | Shared secret for the Python AI worker (`rhizel/ai`); switches on `/api/internal/ai/*`. Use a long random value |
+| `RHIZEL_AI_LEASE_SECONDS` / `RHIZEL_AI_MAX_ATTEMPTS` | `60` / `3` | How long a worker keeps a run without a heartbeat; claims per run before it fails |
+| `RHIZEL_AI_CHECKPOINT_RETENTION_DAYS` | `7` | Keep agent checkpoints this long after a run finishes |
+| `RHIZEL_CACHE_NAMESPACE` / `RHIZEL_CACHE_MAX_ENTRIES` | `default` / `5000` | Cache key prefix per environment; in-process cache size |
 | `SERVICENOW_INSTANCE`, `SERVICENOW_USERNAME`/`SERVICENOW_PASSWORD` or `SERVICENOW_TOKEN` | – | Enables real ServiceNow incidents |
 | `SERVICENOW_ASSIGNMENT_GROUP`, `SERVICENOW_CALLER_ID`, `SERVICENOW_CATEGORY`, `SERVICENOW_CLOSE_CODE` | – | Incident defaults |
 

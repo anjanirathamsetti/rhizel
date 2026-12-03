@@ -1,0 +1,236 @@
+{
+  "id": "orders-null-discount",
+  "description": "TypeError: Cannot read properties of null (reading 'cents') in PriceMapper.toDto",
+  "evidence": {
+    "version": 1,
+    "builtAt": 1764686400000,
+    "subject": {
+      "type": "error-group",
+      "id": "920e6900e71d",
+      "label": "TypeError in PriceMapper.toDto"
+    },
+    "application": "orders-api",
+    "environment": "production",
+    "fingerprint": "920e6900e71d",
+    "trace": {
+      "id": "eccdc0d62b96e4cd9d491d27a78fd4ed",
+      "name": "POST /api/orders/:id/quote",
+      "kind": "http",
+      "startTime": 1764686340000,
+      "durationMs": 31,
+      "status": "error",
+      "http": {
+        "method": "POST",
+        "route": "/api/orders/:id/quote",
+        "path": "/api/orders/42/quote",
+        "statusCode": 500
+      },
+      "sdk": {
+        "language": "node",
+        "name": "@rhizel/node-tracer",
+        "version": "0.1.0"
+      },
+      "spanCount": 4,
+      "failingSpanId": "s4",
+      "path": [
+        {
+          "id": "s1",
+          "name": "POST /api/orders/:id/quote",
+          "kind": "http",
+          "status": "error",
+          "durationMs": 31,
+          "depth": 0
+        },
+        {
+          "id": "s2",
+          "name": "OrdersController.quote",
+          "kind": "controller",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 1,
+          "args": [
+            {
+              "cartId": "crt_9012",
+              "promoCode": null
+            }
+          ]
+        },
+        {
+          "id": "s4",
+          "name": "PriceMapper.toDto",
+          "kind": "function",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 2,
+          "args": [
+            {
+              "subtotalCents": 4200,
+              "discount": null
+            }
+          ],
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'cents')"
+          }
+        }
+      ],
+      "around": [
+        {
+          "id": "s3",
+          "name": "PricingService.calculate",
+          "kind": "service",
+          "status": "ok",
+          "durationMs": 5,
+          "depth": 2,
+          "result": {
+            "subtotalCents": 4200,
+            "discount": null
+          }
+        }
+      ],
+      "outbound": []
+    },
+    "stack": [
+      {
+        "fn": "PriceMapper.toDto",
+        "file": "/app/src/pricing/price-mapper.ts",
+        "line": 28,
+        "column": 41
+      }
+    ],
+    "sources": [
+      {
+        "project": "orders-api",
+        "type": "backend",
+        "repo": "acme/orders",
+        "branch": "main",
+        "paths": []
+      }
+    ],
+    "notes": [],
+    "tokens": 2500,
+    "errorGroup": {
+      "id": "920e6900e71d",
+      "name": "TypeError",
+      "message": "Cannot read properties of null (reading 'cents')",
+      "spanName": "PriceMapper.toDto",
+      "status": 500,
+      "count": 184,
+      "traces": 184,
+      "users": 61,
+      "firstSeen": 1764672000000,
+      "lastSeen": 1764686340000,
+      "routes": ["POST /api/orders/:id/quote"]
+    },
+    "comparison": {
+      "traceId": "00000000000000000000000000000001",
+      "durationMs": 18,
+      "path": [
+        {
+          "id": "s3",
+          "name": "PricingService.calculate",
+          "kind": "service",
+          "status": "ok",
+          "durationMs": 5,
+          "depth": 2,
+          "result": {
+            "subtotalCents": 4200,
+            "discount": {
+              "cents": 0
+            }
+          }
+        }
+      ]
+    }
+  },
+  "files": {
+    "src/pricing/price-mapper.ts": "export function toDto(quote: Quote): QuoteDto {\n  return {\n    subtotalCents: quote.subtotalCents,\n    discountCents: quote.discount.cents,\n    totalCents: quote.subtotalCents - quote.discount.cents,\n  };\n}\n",
+    "src/pricing/pricing.service.ts": "export async function calculate(cart: Cart): Promise<Quote> {\n  const discount = cart.promoCode ? await promos.lookup(cart.promoCode) : null;\n  return { subtotalCents: sum(cart), discount };\n}\n"
+  },
+  "commits": [
+    {
+      "sha": "a91f3c2",
+      "message": "pricing: return null discount for guest quotes",
+      "files": ["src/pricing/pricing.service.ts"]
+    }
+  ],
+  "expected": {
+    "category": "code-bug",
+    "keywords": [["discount"], ["null"]],
+    "files": ["price-mapper.ts"],
+    "outcome": ["root-cause", "fix-suggested"]
+  },
+  "scripted": {
+    "small": [
+      {
+        "tool_calls": [
+          {
+            "name": "Triage",
+            "args": {
+              "category": "code-bug",
+              "summary": "PriceMapper.toDto reads discount.cents while PricingService returns discount: null.",
+              "worth_investigating": true,
+              "suspects": [
+                {
+                  "file": "/app/src/pricing/price-mapper.ts",
+                  "line": 28,
+                  "reason": "throws here"
+                }
+              ],
+              "questions": ["What produced the bad value?"]
+            }
+          }
+        ]
+      }
+    ],
+    "mid": [
+      {
+        "tool_calls": [
+          {
+            "name": "get_file_contents",
+            "args": {
+              "owner": "acme",
+              "repo": "orders",
+              "path": "src/pricing/price-mapper.ts"
+            }
+          }
+        ]
+      },
+      {
+        "tool_calls": [
+          {
+            "name": "list_commits",
+            "args": {
+              "owner": "acme",
+              "repo": "orders",
+              "path": "src/pricing/pricing.service.ts"
+            }
+          }
+        ]
+      },
+      {
+        "text": "price-mapper.ts:4 reads quote.discount.cents; commit a91f3c2 made calculate return null discounts for carts without a promo code."
+      },
+      {
+        "tool_calls": [
+          {
+            "name": "RcaFinding",
+            "args": {
+              "outcome": "fix-suggested",
+              "category": "code-bug",
+              "root_cause": "PriceMapper.toDto dereferences quote.discount.cents, but since a91f3c2 PricingService.calculate returns discount: null when there is no promo code.",
+              "files": [
+                {
+                  "path": "src/pricing/price-mapper.ts",
+                  "line": 4
+                }
+              ],
+              "confidence": 0.86,
+              "fix": "Treat a missing discount as zero in toDto."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

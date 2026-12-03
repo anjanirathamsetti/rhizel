@@ -1,0 +1,298 @@
+{
+  "pack": {
+    "version": 1,
+    "builtAt": 1764686400000,
+    "subject": {
+      "type": "error-group",
+      "id": "3f9a1c0b2d4e",
+      "label": "TypeError in UserService.getProfile"
+    },
+    "application": "orders-api",
+    "environment": "test",
+    "fingerprint": "3f9a1c0b2d4e",
+    "errorGroup": {
+      "id": "3f9a1c0b2d4e",
+      "name": "TypeError",
+      "message": "Cannot read properties of null (reading 'percent')",
+      "spanName": "UserService.getProfile",
+      "status": 500,
+      "count": 41,
+      "traces": 41,
+      "users": 17,
+      "firstSeen": 1764600000000,
+      "lastSeen": 1764686400000,
+      "routes": ["GET /users/:id"]
+    },
+    "trace": {
+      "id": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "name": "GET /users/:id",
+      "kind": "http",
+      "startTime": 1764686399000,
+      "durationMs": 20,
+      "status": "error",
+      "http": {
+        "method": "GET",
+        "route": "/users/:id",
+        "path": "/users/1",
+        "statusCode": 500
+      },
+      "spanCount": 5,
+      "failingSpanId": "svc",
+      "path": [
+        {
+          "id": "root",
+          "name": "GET /users/:id",
+          "kind": "http",
+          "status": "ok",
+          "durationMs": 20,
+          "depth": 0
+        },
+        {
+          "id": "ctrl",
+          "name": "UserController.get",
+          "kind": "controller",
+          "status": "error",
+          "durationMs": 18,
+          "depth": 1,
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'percent')",
+            "status": 500
+          }
+        },
+        {
+          "id": "svc",
+          "name": "UserService.getProfile",
+          "kind": "service",
+          "status": "error",
+          "durationMs": 16,
+          "depth": 2,
+          "args": [1],
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'percent')",
+            "status": 500
+          },
+          "logs": [
+            {
+              "level": "warn",
+              "message": "no discount for order",
+              "data": {
+                "orderId": 7
+              }
+            }
+          ],
+          "result": {
+            "id": 1,
+            "discount": null
+          },
+          "outbound": {
+            "method": "GET",
+            "host": "pricing.internal",
+            "path": "/discounts/7",
+            "statusCode": 404
+          },
+          "collapsed": {
+            "count": 12,
+            "errors": 0
+          }
+        }
+      ],
+      "around": [
+        {
+          "id": "repo",
+          "name": "UserRepository.findById",
+          "kind": "repository",
+          "status": "ok",
+          "durationMs": 10,
+          "depth": 3,
+          "collapsed": {
+            "count": 12,
+            "errors": 0
+          },
+          "result": {
+            "id": 1,
+            "discount": null
+          }
+        },
+        {
+          "id": "out",
+          "name": "GET pricing",
+          "kind": "http",
+          "status": "ok",
+          "durationMs": 3,
+          "depth": 3,
+          "outbound": {
+            "method": "GET",
+            "host": "pricing.internal",
+            "path": "/discounts/1",
+            "statusCode": 200
+          },
+          "args": [7],
+          "result": {
+            "id": 1,
+            "discount": null
+          },
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'percent')",
+            "status": 500
+          },
+          "logs": [
+            {
+              "level": "warn",
+              "message": "no discount for order",
+              "data": {
+                "orderId": 7
+              }
+            }
+          ],
+          "collapsed": {
+            "count": 12,
+            "errors": 0
+          }
+        }
+      ],
+      "outbound": [
+        {
+          "id": "out",
+          "name": "GET pricing",
+          "kind": "http",
+          "status": "ok",
+          "durationMs": 3,
+          "depth": 3,
+          "outbound": {
+            "method": "GET",
+            "host": "pricing.internal",
+            "path": "/discounts/1",
+            "statusCode": 200
+          },
+          "args": [7],
+          "result": {
+            "id": 1,
+            "discount": null
+          },
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'percent')",
+            "status": 500
+          },
+          "logs": [
+            {
+              "level": "warn",
+              "message": "no discount for order",
+              "data": {
+                "orderId": 7
+              }
+            }
+          ],
+          "collapsed": {
+            "count": 12,
+            "errors": 0
+          }
+        }
+      ],
+      "sdk": {
+        "language": "node",
+        "name": "@rhizel/node-tracer",
+        "version": "0.1.0"
+      },
+      "truncated": true
+    },
+    "stack": [
+      {
+        "fn": "DiscountService.apply",
+        "file": "/app/src/discounts/discount.service.ts",
+        "line": 42,
+        "column": 17
+      }
+    ],
+    "comparison": {
+      "traceId": "0af7651916cd43dd8448eb211c80319c",
+      "durationMs": 20,
+      "path": [
+        {
+          "id": "root",
+          "name": "GET /users/:id",
+          "kind": "http",
+          "status": "ok",
+          "durationMs": 20,
+          "depth": 0
+        },
+        {
+          "id": "ctrl",
+          "name": "UserController.get",
+          "kind": "controller",
+          "status": "ok",
+          "durationMs": 18,
+          "depth": 1
+        },
+        {
+          "id": "svc",
+          "name": "UserService.getProfile",
+          "kind": "service",
+          "status": "ok",
+          "durationMs": 16,
+          "depth": 2,
+          "args": [1],
+          "result": {
+            "id": 1,
+            "discount": null
+          },
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'percent')",
+            "status": 500
+          },
+          "logs": [
+            {
+              "level": "warn",
+              "message": "no discount for order",
+              "data": {
+                "orderId": 7
+              }
+            }
+          ],
+          "outbound": {
+            "method": "GET",
+            "host": "pricing.internal",
+            "path": "/discounts/7",
+            "statusCode": 404
+          },
+          "collapsed": {
+            "count": 12,
+            "errors": 0
+          }
+        }
+      ]
+    },
+    "sources": [
+      {
+        "project": "storefront",
+        "type": "backend",
+        "repo": "acme/orders",
+        "branch": "main",
+        "paths": ["services/orders"]
+      },
+      {
+        "project": "storefront",
+        "type": "backend",
+        "api": {
+          "name": "Pricing",
+          "baseUrl": "https://pricing.internal",
+          "docsUrl": "https://pricing.internal/openapi.json"
+        }
+      },
+      {
+        "project": "storefront",
+        "type": "backend",
+        "runbook": {
+          "title": "Orders on-call",
+          "url": "https://wiki.example.test/orders"
+        }
+      }
+    ],
+    "notes": ["Values were shortened to fit the evidence budget."],
+    "tokens": 695
+  }
+}

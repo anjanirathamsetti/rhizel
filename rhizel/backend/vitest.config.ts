@@ -20,6 +20,8 @@ export default defineConfig({
       RHIZEL_MAX_ERROR_TRACES: '3',
       RHIZEL_MAX_SUMMARIES: '1000',
       RHIZEL_DB_POOL_MAX: '4',
+      // fake value so the internal AI API is switched on in tests
+      RHIZEL_AI_SERVICE_TOKEN: 'test-service-token-not-a-secret',
     },
   },
 });

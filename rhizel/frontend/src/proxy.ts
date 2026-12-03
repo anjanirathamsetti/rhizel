@@ -11,10 +11,13 @@ const SESSION_COOKIE = 'rhizel_session';
 /** Reachable without signing in. */
 const PUBLIC_PAGES = ['/login', '/welcome'];
 const PUBLIC_API = ['/api/auth/login', '/api/auth/setup', '/api/auth/me', '/api/auth/logout', '/api/health', '/api/ingest'];
+/** Service-to-service API for the AI worker: no session cookie, every handler checks the service token itself. */
+const SERVICE_API_PREFIX = '/api/internal/';
 
 export function proxy(req: NextRequest) {
   const { pathname, search } = req.nextUrl;
   if (PUBLIC_PAGES.includes(pathname) || PUBLIC_API.includes(pathname)) return NextResponse.next();
+  if (pathname.startsWith(SERVICE_API_PREFIX)) return NextResponse.next();
   if (req.cookies.has(SESSION_COOKIE)) return NextResponse.next();
 
   if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'sign in required' }, { status: 401 });

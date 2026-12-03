@@ -1,0 +1,13 @@
+{
+  "checkpoint": {
+    "threadId": "6f1c2a7e-3b0d-4c55-9a1e-2f7b8c9d0e11",
+    "checkpointNs": "",
+    "checkpointId": "1efb2c3d-0000-6000-8000-000000000001",
+    "parentCheckpointId": "1efb2c3d-0000-6000-8000-000000000000",
+    "type": "msgpack",
+    "checkpoint": "gqF2AaJpZNkkMWVmYjJjM2Q=",
+    "metadata": { "source": "loop", "step": 1 },
+    "createdAt": 1764633602000,
+    "pendingWrites": [{ "taskId": "task-1", "taskPath": "", "idx": 0, "channel": "findings", "type": "msgpack", "value": "kQE=" }]
+  }
+}

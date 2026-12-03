@@ -1,0 +1,191 @@
+{
+  "id": "shipping-ups-html-maintenance",
+  "description": "SyntaxError: Unexpected token < in JSON at position 0 in UpsClient.fetchRates",
+  "evidence": {
+    "version": 1,
+    "builtAt": 1764686400000,
+    "subject": {
+      "type": "error-group",
+      "id": "442ad54e408e",
+      "label": "SyntaxError in UpsClient.fetchRates"
+    },
+    "application": "shipping-api",
+    "environment": "production",
+    "fingerprint": "442ad54e408e",
+    "trace": {
+      "id": "8ec4b275a33e6e3ed50dff516d3c2870",
+      "name": "GET /api/rates",
+      "kind": "http",
+      "startTime": 1764686340000,
+      "durationMs": 812,
+      "status": "error",
+      "http": {
+        "method": "GET",
+        "route": "/api/rates",
+        "path": "/api/rates",
+        "statusCode": 502
+      },
+      "sdk": {
+        "language": "node",
+        "name": "@rhizel/node-tracer",
+        "version": "0.1.0"
+      },
+      "spanCount": 4,
+      "failingSpanId": "s3",
+      "path": [
+        {
+          "id": "s1",
+          "name": "GET /api/rates",
+          "kind": "http",
+          "status": "error",
+          "durationMs": 812,
+          "depth": 0
+        },
+        {
+          "id": "s2",
+          "name": "RatesController.list",
+          "kind": "controller",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 1
+        },
+        {
+          "id": "s3",
+          "name": "UpsClient.fetchRates",
+          "kind": "service",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 2,
+          "error": {
+            "name": "SyntaxError",
+            "message": "Unexpected token < in JSON at position 0"
+          },
+          "logs": [
+            {
+              "level": "warn",
+              "message": "UPS responded 503 text/html"
+            }
+          ]
+        }
+      ],
+      "around": [],
+      "outbound": [
+        {
+          "id": "s4",
+          "name": "GET onlinetools.ups.com",
+          "kind": "http",
+          "status": "ok",
+          "durationMs": 790,
+          "depth": 3,
+          "outbound": {
+            "method": "GET",
+            "host": "onlinetools.ups.com",
+            "path": "/api/rating/v1/shop",
+            "statusCode": 503
+          }
+        }
+      ]
+    },
+    "stack": [
+      {
+        "fn": "UpsClient.fetchRates",
+        "file": "/app/src/carriers/ups-client.ts",
+        "line": 51,
+        "column": 22
+      }
+    ],
+    "sources": [
+      {
+        "project": "shipping-api",
+        "type": "backend",
+        "repo": "acme/shipping",
+        "branch": "main",
+        "paths": []
+      }
+    ],
+    "notes": [],
+    "tokens": 2500,
+    "errorGroup": {
+      "id": "442ad54e408e",
+      "name": "SyntaxError",
+      "message": "Unexpected token < in JSON at position 0",
+      "spanName": "UpsClient.fetchRates",
+      "status": 502,
+      "count": 57,
+      "traces": 57,
+      "users": 33,
+      "firstSeen": 1764672000000,
+      "lastSeen": 1764686340000,
+      "routes": ["GET /api/rates"]
+    }
+  },
+  "files": {
+    "src/carriers/ups-client.ts": "async fetchRates(req) {\n  const res = await fetch(URL, opts);\n  return (await res.json()).RateResponse;\n}\n"
+  },
+  "expected": {
+    "category": "downstream",
+    "keywords": [["ups"], ["html", "503", "maintenance"]],
+    "files": ["ups-client.ts"]
+  },
+  "scripted": {
+    "small": [
+      {
+        "tool_calls": [
+          {
+            "name": "Triage",
+            "args": {
+              "category": "downstream",
+              "summary": "UPS answered 503 with an HTML page; fetchRates parses it as JSON.",
+              "worth_investigating": true,
+              "suspects": [
+                {
+                  "file": "/app/src/carriers/ups-client.ts",
+                  "line": 51,
+                  "reason": "parses the body"
+                }
+              ],
+              "questions": ["What produced the bad value?"]
+            }
+          }
+        ]
+      }
+    ],
+    "mid": [
+      {
+        "tool_calls": [
+          {
+            "name": "get_file_contents",
+            "args": {
+              "owner": "acme",
+              "repo": "shipping",
+              "path": "src/carriers/ups-client.ts"
+            }
+          }
+        ]
+      },
+      {
+        "text": "fetchRates calls res.json() without checking res.ok; UPS returned 503 text/html."
+      },
+      {
+        "tool_calls": [
+          {
+            "name": "RcaFinding",
+            "args": {
+              "outcome": "fix-suggested",
+              "category": "downstream",
+              "root_cause": "UPS returned 503 with an HTML maintenance page and UpsClient.fetchRates parses every response as JSON without checking the status.",
+              "files": [
+                {
+                  "path": "src/carriers/ups-client.ts",
+                  "line": 3
+                }
+              ],
+              "confidence": 0.8,
+              "fix": "Check res.ok and the content type before parsing; surface a carrier-unavailable error."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

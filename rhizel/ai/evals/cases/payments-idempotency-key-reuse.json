@@ -1,0 +1,209 @@
+{
+  "id": "payments-idempotency-key-reuse",
+  "description": "StripeIdempotencyError: Keys for idempotent requests can only be used with the same parameters in ChargeService.create",
+  "evidence": {
+    "version": 1,
+    "builtAt": 1764686400000,
+    "subject": {
+      "type": "error-group",
+      "id": "f43a81ea7526",
+      "label": "StripeIdempotencyError in ChargeService.create"
+    },
+    "application": "payments-api",
+    "environment": "production",
+    "fingerprint": "f43a81ea7526",
+    "trace": {
+      "id": "4441cdb183cfeae589250b568d08e5aa",
+      "name": "POST /api/charges",
+      "kind": "http",
+      "startTime": 1764686340000,
+      "durationMs": 5,
+      "status": "ok",
+      "http": {
+        "method": "POST",
+        "route": "/api/charges",
+        "path": "/api/charges",
+        "statusCode": 409
+      },
+      "sdk": {
+        "language": "node",
+        "name": "@rhizel/node-tracer",
+        "version": "0.1.0"
+      },
+      "spanCount": 4,
+      "failingSpanId": "s2",
+      "path": [
+        {
+          "id": "s1",
+          "name": "POST /api/charges",
+          "kind": "http",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 0
+        },
+        {
+          "id": "s2",
+          "name": "ChargeService.create",
+          "kind": "service",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 1,
+          "args": [
+            {
+              "orderId": "ord_77",
+              "amountCents": 5300
+            }
+          ],
+          "error": {
+            "name": "StripeIdempotencyError",
+            "message": "Keys for idempotent requests can only be used with the same parameters they were first used with."
+          }
+        }
+      ],
+      "around": [
+        {
+          "id": "s3",
+          "name": "idempotencyKey",
+          "kind": "function",
+          "status": "ok",
+          "durationMs": 5,
+          "depth": 2,
+          "args": ["ord_77"],
+          "result": "charge-ord_77"
+        }
+      ],
+      "outbound": [
+        {
+          "id": "s4",
+          "name": "POST api.stripe.com",
+          "kind": "http",
+          "status": "ok",
+          "durationMs": 5,
+          "depth": 2,
+          "outbound": {
+            "method": "POST",
+            "host": "api.stripe.com",
+            "path": "/v1/payment_intents",
+            "statusCode": 400
+          }
+        }
+      ]
+    },
+    "stack": [
+      {
+        "fn": "ChargeService.create",
+        "file": "/app/src/charges/charge.service.ts",
+        "line": 33,
+        "column": 11
+      }
+    ],
+    "sources": [
+      {
+        "project": "payments-api",
+        "type": "backend",
+        "repo": "acme/payments",
+        "branch": "main",
+        "paths": []
+      }
+    ],
+    "notes": [],
+    "tokens": 2500,
+    "errorGroup": {
+      "id": "f43a81ea7526",
+      "name": "StripeIdempotencyError",
+      "message": "Keys for idempotent requests can only be used with the same parameters they were first used with.",
+      "spanName": "ChargeService.create",
+      "status": 409,
+      "count": 23,
+      "traces": 23,
+      "users": 19,
+      "firstSeen": 1764672000000,
+      "lastSeen": 1764686340000,
+      "routes": ["POST /api/charges"]
+    }
+  },
+  "files": {
+    "src/charges/charge.service.ts": "async create(order) {\n  const key = idempotencyKey(order.id);\n  return stripe.paymentIntents.create({ amount: order.amountCents }, { idempotencyKey: key });\n}\n",
+    "src/charges/idempotency.ts": "export const idempotencyKey = (orderId: string) => `charge-${orderId}`;\n"
+  },
+  "expected": {
+    "category": "code-bug",
+    "keywords": [["idempotency"], ["amount", "parameters"]],
+    "files": ["idempotency.ts", "charge.service.ts"]
+  },
+  "scripted": {
+    "small": [
+      {
+        "tool_calls": [
+          {
+            "name": "Triage",
+            "args": {
+              "category": "code-bug",
+              "summary": "The idempotency key depends only on the order id, so a retry with a changed amount is rejected.",
+              "worth_investigating": true,
+              "suspects": [
+                {
+                  "file": "/app/src/charges/charge.service.ts",
+                  "line": 33,
+                  "reason": "creates the intent"
+                }
+              ],
+              "questions": ["What produced the bad value?"]
+            }
+          }
+        ]
+      }
+    ],
+    "mid": [
+      {
+        "tool_calls": [
+          {
+            "name": "search_code",
+            "args": {
+              "query": "idempotencyKey"
+            }
+          }
+        ]
+      },
+      {
+        "tool_calls": [
+          {
+            "name": "get_file_contents",
+            "args": {
+              "owner": "acme",
+              "repo": "payments",
+              "path": "src/charges/idempotency.ts"
+            }
+          }
+        ]
+      },
+      {
+        "text": "idempotencyKey(orderId) ignores the amount; orders edited after a failed charge reuse the key with a new amount."
+      },
+      {
+        "tool_calls": [
+          {
+            "name": "RcaFinding",
+            "args": {
+              "outcome": "fix-suggested",
+              "category": "code-bug",
+              "root_cause": "The Stripe idempotency key is built from the order id only, so retrying a charge after the order amount changed reuses the key with different parameters.",
+              "files": [
+                {
+                  "path": "src/charges/idempotency.ts",
+                  "line": 1
+                },
+                {
+                  "path": "src/charges/charge.service.ts",
+                  "line": 2
+                }
+              ],
+              "confidence": 0.78,
+              "fix": "Include the amount (or an attempt number) in the idempotency key."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

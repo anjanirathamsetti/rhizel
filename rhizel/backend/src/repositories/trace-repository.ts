@@ -608,6 +608,62 @@ export async function errorEvents(errorId: string, from: number): Promise<{ coun
   return { count: Number(r.count), lastSeen: r.last_seen ? ms(r.last_seen) : 0, lastTraceId: r.last_trace_id ?? undefined };
 }
 
+/** One error group over all stored history (for investigations), with its best sample trace. */
+export async function getErrorGroup(errorId: string): Promise<ErrorGroup | undefined> {
+  const db = await getDb();
+  const [r] = await db.query<Record<string, unknown>>(
+    `select e.error_id,
+            (array_agg(e.name order by e.start_time desc))[1] as name,
+            (array_agg(e.message order by e.start_time desc))[1] as message,
+            (array_agg(e.span_name order by e.start_time desc))[1] as span_name,
+            (array_agg(e.span_kind order by e.start_time desc))[1] as span_kind,
+            max(e.status) as status, count(*) as count, count(distinct e.trace_id) as traces, count(distinct e.user_id) as users,
+            min(e.start_time) as first_seen, max(e.start_time) as last_seen,
+            array_agg(distinct trim(coalesce(e.method, '') || ' ' || coalesce(e.route, ''))) as routes,
+            array_agg(distinct e.application) as applications,
+            (array_agg(e.trace_id order by (t.payload is not null) desc, e.start_time desc))[1] as sample_trace_id
+       from error_events e join traces t on t.id = e.trace_id
+      where e.error_id = $1
+      group by e.error_id`,
+    [errorId],
+  );
+  if (!r) return undefined;
+  const status = (r.status as number | null) ?? undefined;
+  return {
+    key: String(r.error_id),
+    id: String(r.error_id),
+    status,
+    severity: status && status >= 400 && status < 500 ? 'warning' : 'error',
+    name: String(r.name),
+    message: String(r.message),
+    spanName: String(r.span_name),
+    kind: r.span_kind as SpanKind,
+    count: Number(r.count),
+    traces: Number(r.traces),
+    users: Number(r.users),
+    firstSeen: ms(r.first_seen as Date),
+    lastSeen: ms(r.last_seen as Date),
+    routes: r.routes as string[],
+    applications: r.applications as string[],
+    sampleTraceId: String(r.sample_trace_id),
+    series: [],
+  };
+}
+
+/** The most recent successful request with a stored call tree on the same route, to compare with a failure. */
+export async function latestHealthyTrace(q: { application: string; method?: string; route?: string; name?: string; exclude?: string }) {
+  const db = await getDb();
+  const [r] = await db.query<{ payload: TraceRecord }>(
+    `select payload from traces
+      where application = $1 and payload is not null and status <> 'error' and error_count = 0
+        and ($2::text is null or method = $2) and ($3::text is null or route = $3) and ($4::text is null or name = $4)
+        and id <> coalesce($5, '')
+      order by start_time desc limit 1`,
+    [q.application, q.method ?? null, q.route ?? null, q.route ? null : (q.name ?? null), q.exclude ?? null],
+  );
+  return r?.payload;
+}
+
 export async function errorIdsForTrace(traceId: string): Promise<string[]> {
   const db = await getDb();
   const rows = await db.query<{ error_id: string }>('select distinct error_id from error_events where trace_id = $1', [traceId]);

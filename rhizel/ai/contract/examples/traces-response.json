@@ -1,0 +1,28 @@
+{
+  "traces": [
+    {
+      "id": "0af7651916cd43dd8448eb211c80319c",
+      "startTime": 1764686390000,
+      "durationMs": 18,
+      "status": "ok",
+      "method": "GET",
+      "route": "/users/:id",
+      "statusCode": 200,
+      "spanCount": 4,
+      "errorCount": 0,
+      "errors": []
+    },
+    {
+      "id": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "startTime": 1764686399000,
+      "durationMs": 20,
+      "status": "error",
+      "method": "GET",
+      "route": "/users/:id",
+      "statusCode": 500,
+      "spanCount": 5,
+      "errorCount": 2,
+      "errors": ["TypeError in UserService.getProfile"]
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "checkpointNs": "",
+  "checkpointId": "1efb2c3d-0000-6000-8000-000000000001",
+  "writes": [{ "taskId": "task-1", "taskPath": "", "idx": 0, "channel": "findings", "type": "msgpack", "value": "kQE=" }]
+}

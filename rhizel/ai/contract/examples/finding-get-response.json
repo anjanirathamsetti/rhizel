@@ -1,0 +1,27 @@
+{
+  "finding": {
+    "id": "5b2c1e8a-3f4d-4c6b-9a7e-1d2f3a4b5c6d",
+    "agent": "rca",
+    "application": "orders-api",
+    "fingerprint": "3f9a1c0b2d4e",
+    "commitSha": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+    "graphVersion": "rca-1.0.0",
+    "promptVersion": "rca-prompts-1",
+    "cause": {
+      "summary": "DiscountService.apply reads percent from a discount that is null for orders without a coupon.",
+      "category": "code-bug",
+      "fix": "Guard against a missing discount before reading percent.",
+      "evidence": ["trace 4bf92f3577b34da6a3ce929d0e0e4736: UserService.getProfile threw TypeError"],
+      "files": [
+        {
+          "path": "services/orders/src/discounts/discount.service.ts",
+          "line": 42
+        }
+      ]
+    },
+    "confidence": 0.82,
+    "runId": "run_01",
+    "createdAt": 1764686400000,
+    "expiresAt": 1765291200000
+  }
+}

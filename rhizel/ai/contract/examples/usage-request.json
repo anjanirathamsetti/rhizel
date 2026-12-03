@@ -1,0 +1,14 @@
+{
+  "entries": [
+    {
+      "node": "triage",
+      "provider": "bifrost",
+      "model": "claude-haiku-5-5",
+      "inputTokens": 9120,
+      "outputTokens": 214,
+      "cacheReadTokens": 7800,
+      "cacheWriteTokens": 0,
+      "latencyMs": 1710
+    }
+  ]
+}

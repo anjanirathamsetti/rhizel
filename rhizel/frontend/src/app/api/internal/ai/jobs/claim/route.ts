@@ -1,0 +1,2 @@
+export const dynamic = 'force-dynamic';
+export { POST } from '@rhizel/backend/http/internal/ai/jobs/claim';
