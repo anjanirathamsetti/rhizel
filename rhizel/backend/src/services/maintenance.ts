@@ -10,6 +10,8 @@ import { summarize } from '../domain/trace-summary';
 import { maybeSendScheduledDigest } from './digest-service';
 import { hashPassword } from '../auth/password';
 import { audit, countUsers, createFirstAdmin, pruneSessions } from '../repositories/account-repository';
+import { failAbandonedRuns, pruneAiData } from '../repositories/ai-worker-repository';
+import { pruneCoordination } from '../repositories/coordination-repository';
 
 const RETENTION_LOCK = 7_041_913;
 const g = globalThis as unknown as { __rhizelMaintenance?: NodeJS.Timeout };
@@ -21,6 +23,9 @@ export function startMaintenance(db: Db): void {
     applyRetention(db).catch((e) => console.warn('[rhizel] retention failed:', (e as Error).message));
     maybeSendScheduledDigest().catch((e) => console.warn('[rhizel] digest failed:', (e as Error).message));
     pruneSessions().catch(() => {});
+    failAbandonedRuns().catch((e) => console.warn('[rhizel] abandoned-run check failed:', (e as Error).message));
+    pruneAiData().catch(() => {});
+    pruneCoordination().catch(() => {});
   };
   g.__rhizelMaintenance = setInterval(run, 60_000);
   g.__rhizelMaintenance.unref?.();

@@ -342,6 +342,137 @@ export const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       create index if not exists agent_runs_trace_idx on agent_runs (trace_id) where trace_id is not null;
     `,
   },
+  {
+    id: 9,
+    name: 'AI worker queue, checkpoints, usage, findings and coordination',
+    sql: /* sql */ `
+      -- agent_runs doubles as the job queue the Python worker claims from (FOR UPDATE SKIP LOCKED)
+      alter table agent_runs add column if not exists priority        integer not null default 0;
+      alter table agent_runs add column if not exists attempts        integer not null default 0;
+      alter table agent_runs add column if not exists locked_by       text;
+      alter table agent_runs add column if not exists lease_until     timestamptz;
+      alter table agent_runs add column if not exists idempotency_key text;
+      alter table agent_runs add column if not exists graph_version   text;
+      alter table agent_runs add column if not exists resume_payload  jsonb;
+      alter table agent_runs drop constraint if exists agent_runs_status_check;
+      alter table agent_runs add constraint agent_runs_status_check
+        check (status in ('queued', 'running', 'awaiting_approval', 'succeeded', 'failed', 'cancelled'));
+      create unique index if not exists agent_runs_idempotency_idx on agent_runs (idempotency_key) where idempotency_key is not null;
+      create index if not exists agent_runs_claim_idx on agent_runs (priority desc, created_at) where status = 'queued';
+      create index if not exists agent_runs_lease_idx on agent_runs (lease_until) where status = 'running';
+
+      -- LangGraph checkpoints, one thread per run; written by the worker through the internal API
+      create table if not exists ai_checkpoints (
+        thread_id            text not null references agent_runs (id) on delete cascade,
+        checkpoint_ns        text not null default '',
+        checkpoint_id        text not null,
+        parent_checkpoint_id text,
+        type                 text not null,
+        checkpoint           bytea not null,
+        metadata             jsonb not null default '{}'::jsonb,
+        created_at           timestamptz not null default now(),
+        primary key (thread_id, checkpoint_ns, checkpoint_id)
+      );
+      create table if not exists ai_checkpoint_writes (
+        thread_id     text not null references agent_runs (id) on delete cascade,
+        checkpoint_ns text not null default '',
+        checkpoint_id text not null,
+        task_id       text not null,
+        idx           integer not null,
+        channel       text not null,
+        type          text not null,
+        value         bytea not null,
+        task_path     text not null default '',
+        primary key (thread_id, checkpoint_ns, checkpoint_id, task_id, idx)
+      );
+
+      -- tokens and latency per model call, so cost and cache-hit rate can be shown per run and per app
+      create table if not exists ai_usage (
+        id                 bigserial primary key,
+        run_id             text not null references agent_runs (id) on delete cascade,
+        node               text not null,
+        provider           text not null,
+        model              text not null,
+        input_tokens       integer not null default 0,
+        output_tokens      integer not null default 0,
+        cache_read_tokens  integer not null default 0,
+        cache_write_tokens integer not null default 0,
+        latency_ms         double precision,
+        cost_usd           double precision,
+        at                 timestamptz not null default now()
+      );
+      create index if not exists ai_usage_run_idx on ai_usage (run_id);
+      create index if not exists ai_usage_at_idx  on ai_usage (at);
+
+      -- reusable conclusions: the same error at the same commit is answered without a model call
+      create table if not exists ai_findings (
+        id             text primary key,
+        agent          text not null,
+        application    text not null,
+        fingerprint    text not null,
+        commit_sha     text not null default '',
+        cause          jsonb not null,
+        confidence     real,
+        graph_version  text not null,
+        prompt_version text not null,
+        run_id         text references agent_runs (id) on delete set null,
+        created_at     timestamptz not null default now(),
+        expires_at     timestamptz not null
+      );
+      create unique index if not exists ai_findings_key_idx
+        on ai_findings (agent, application, fingerprint, commit_sha, graph_version, prompt_version);
+      create index if not exists ai_findings_expiry_idx on ai_findings (expires_at);
+
+      -- evidence packs built from traces, deploys and code; rebuilt when they expire
+      create table if not exists ai_evidence_cache (
+        key         text primary key,
+        application text not null,
+        pack        jsonb not null,
+        tokens      integer not null default 0,
+        created_at  timestamptz not null default now(),
+        expires_at  timestamptz not null
+      );
+      create index if not exists ai_evidence_expiry_idx on ai_evidence_cache (expires_at);
+
+      -- thumbs up/down and corrections from people; they feed the eval set
+      create table if not exists ai_feedback (
+        id              text primary key,
+        run_id          text not null references agent_runs (id) on delete cascade,
+        user_id         text references users (id) on delete set null,
+        user_name       text not null,
+        helpful         boolean not null,
+        corrected_cause text,
+        at              timestamptz not null default now()
+      );
+      create index if not exists ai_feedback_run_idx on ai_feedback (run_id);
+
+      -- Postgres implementations of the Counter / Slots / Cooldown seams (Redis can replace them later)
+      create table if not exists coord_counters (
+        key        text primary key,
+        value      bigint not null default 0,
+        expires_at timestamptz not null
+      );
+      create table if not exists coord_slots (
+        key         text not null,
+        holder      text not null,
+        lease_until timestamptz not null,
+        primary key (key, holder)
+      );
+      create table if not exists coord_cooldowns (
+        key        text primary key,
+        expires_at timestamptz not null
+      );
+    `,
+  },
+  {
+    id: 10,
+    name: 'One AI feedback vote per person per run',
+    sql: /* sql */ `
+      delete from ai_feedback a using ai_feedback b
+       where a.run_id = b.run_id and a.user_id = b.user_id and a.at < b.at;
+      create unique index if not exists ai_feedback_run_user_idx on ai_feedback (run_id, user_id);
+    `,
+  },
 ];
 
 const LOCK_ID = 7_041_912; // arbitrary, stable

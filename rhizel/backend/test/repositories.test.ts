@@ -122,7 +122,7 @@ describe.each(backends)('$name', ({ setup, notify }) => {
   beforeEach(async () => {
     setDbForTesting(db);
     await db.exec(
-      'truncate traces, incidents, user_settings, rhizel_meta, saved_views, slos, app_config, users, sessions, api_keys, audit_log, agent_runs, source_projects cascade',
+      'truncate traces, incidents, user_settings, rhizel_meta, saved_views, slos, app_config, users, sessions, api_keys, audit_log, agent_runs, source_projects, coord_counters, coord_slots, coord_cooldowns, ai_findings, ai_evidence_cache cascade',
     );
   });
 

@@ -17,6 +17,11 @@ export const TRIGGER_LABEL: Record<string, string> = {
 export const STATUS: Record<AgentRunStatus, { label: string; className: string; dot: string }> = {
   queued: { label: 'Queued', className: 'bg-muted text-muted-foreground', dot: 'bg-muted-foreground/60' },
   running: { label: 'Running', className: 'bg-sky-500/10 text-sky-700 dark:text-sky-300', dot: 'bg-sky-500 animate-pulse' },
+  awaiting_approval: {
+    label: 'Needs approval',
+    className: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
+    dot: 'bg-amber-500',
+  },
   succeeded: { label: 'Succeeded', className: 'bg-success/12 text-success', dot: 'bg-success' },
   failed: { label: 'Failed', className: 'bg-destructive/12 text-destructive', dot: 'bg-destructive' },
   cancelled: { label: 'Cancelled', className: 'bg-muted text-muted-foreground', dot: 'bg-muted-foreground/40' },

@@ -22,6 +22,7 @@ jobs:
       app: ${{ github.event_name == 'push' || steps.filter.outputs.app == 'true' }}
       sdk-node: ${{ github.event_name == 'push' || steps.filter.outputs.sdk-node == 'true' }}
       sdk-python: ${{ github.event_name == 'push' || steps.filter.outputs.sdk-python == 'true' }}
+      ai-worker: ${{ github.event_name == 'push' || steps.filter.outputs.ai-worker == 'true' }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -44,6 +45,10 @@ jobs:
               - 'sdks/node-tracer/**'
               - 'sdks/conformance/**'
               - 'examples/node/**'
+            ai-worker:
+              - 'rhizel/ai/**'
+              - 'sdks/python-tracer/**'
+              - '.github/workflows/ci.yml'
             sdk-python:
               - 'sdks/python-tracer/**'
               - 'examples/python/**'
@@ -134,6 +139,27 @@ jobs:
       # the runner itself is standard-library only; check.mjs validates against trace.schema.json
       - run: python sdks/conformance/python-tracer/run.py | node sdks/conformance/check.mjs -
       - run: python -m compileall -q examples/python
+
+  # Python AI worker (rhizel/ai): oldest supported Python and the production one. The backend side of the
+  # worker contract (rhizel/ai/contract/examples) is checked by the app job's backend tests.
+  ai-worker:
+    needs: changes
+    if: needs.changes.outputs.ai-worker == 'true'
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: rhizel/ai/pyproject.toml
+      - run: pip install -e sdks/python-tracer -e "rhizel/ai[test]"
+      - run: python -m pytest -q
+        working-directory: rhizel/ai
 
   docker:
     needs: [changes, app]

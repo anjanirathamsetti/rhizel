@@ -1,0 +1,123 @@
+{
+  "id": "users-invalid-email-400",
+  "description": "ValidationError: email must be an email in UsersController.create",
+  "evidence": {
+    "version": 1,
+    "builtAt": 1764686400000,
+    "subject": {
+      "type": "error-group",
+      "id": "1712cdde3fd0",
+      "label": "ValidationError in UsersController.create"
+    },
+    "application": "accounts-api",
+    "environment": "production",
+    "fingerprint": "1712cdde3fd0",
+    "trace": {
+      "id": "0f6b8cb566ed5881d9fe382bd845494e",
+      "name": "POST /api/users",
+      "kind": "http",
+      "startTime": 1764686340000,
+      "durationMs": 5,
+      "status": "ok",
+      "http": {
+        "method": "POST",
+        "route": "/api/users",
+        "path": "/api/users",
+        "statusCode": 400
+      },
+      "sdk": {
+        "language": "node",
+        "name": "@rhizel/node-tracer",
+        "version": "0.1.0"
+      },
+      "spanCount": 2,
+      "failingSpanId": "s2",
+      "path": [
+        {
+          "id": "s1",
+          "name": "POST /api/users",
+          "kind": "http",
+          "status": "ok",
+          "durationMs": 5,
+          "depth": 0
+        },
+        {
+          "id": "s2",
+          "name": "UsersController.create",
+          "kind": "controller",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 1,
+          "args": [
+            {
+              "email": "not-an-email",
+              "name": "Sam"
+            }
+          ],
+          "error": {
+            "name": "ValidationError",
+            "message": "email must be an email",
+            "status": 400
+          }
+        }
+      ],
+      "around": [],
+      "outbound": []
+    },
+    "stack": [
+      {
+        "fn": "ValidationPipe.transform",
+        "file": "/app/src/common/validation.pipe.ts",
+        "line": 20,
+        "column": 13
+      }
+    ],
+    "sources": [
+      {
+        "project": "accounts-api",
+        "type": "backend",
+        "repo": "acme/accounts",
+        "branch": "main",
+        "paths": [],
+        "allowPullRequests": false
+      }
+    ],
+    "notes": [],
+    "tokens": 2500,
+    "errorGroup": {
+      "id": "1712cdde3fd0",
+      "name": "ValidationError",
+      "message": "email must be an email",
+      "spanName": "UsersController.create",
+      "status": 400,
+      "count": 312,
+      "traces": 312,
+      "users": 280,
+      "firstSeen": 1764672000000,
+      "lastSeen": 1764686340000,
+      "routes": ["POST /api/users"]
+    }
+  },
+  "expected": {
+    "keywords": [["email"], ["invalid", "validation", "client"]],
+    "outcome": ["root-cause"]
+  },
+  "scripted": {
+    "small": [
+      {
+        "tool_calls": [
+          {
+            "name": "Triage",
+            "args": {
+              "category": "client-error",
+              "summary": "Clients send invalid email addresses and correctly get 400 from validation.",
+              "worth_investigating": false,
+              "suspects": [],
+              "questions": ["What produced the bad value?"]
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "job": {
+    "run": {
+      "id": "6f1c2a7e-3b0d-4c55-9a1e-2f7b8c9d0e11",
+      "agent": "rca",
+      "trigger": "manual",
+      "triggeredBy": { "id": "u_123", "name": "Alex Rivera" },
+      "application": "orders-api",
+      "traceId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "subjectType": "trace",
+      "subjectId": "4bf92f3577b34da6a3ce929d0e0e4736",
+      "subjectLabel": "TypeError in PriceMapper.toDto",
+      "status": "running",
+      "toolCalls": 0,
+      "createdAt": 1764633600000,
+      "startedAt": 1764633601000
+    },
+    "attempt": 1,
+    "leaseUntil": 1764633661000
+  }
+}

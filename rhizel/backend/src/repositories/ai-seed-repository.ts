@@ -169,13 +169,14 @@ export async function insertSeedRuns(db: Db, runs: SeedRunInput[], opts: { upser
         `insert into agent_runs (
            id, agent, trigger, triggered_by_id, triggered_by_name, application, trace_id,
            subject_type, subject_id, subject_label, status, outcome, summary,
-           confidence, pr_url, tool_calls, error, created_at, started_at, finished_at
+           confidence, pr_url, tool_calls, error, created_at, started_at, finished_at, locked_by
          ) values (
            $1, $2, $3, $4, $5, $6, $7,
            $8, $9, $10, $11, $12, $13,
-           $14, $15, $16, $17, $18, $19, $20
+           $14, $15, $16, $17, $18, $19, $20, 'demo-seed'
          )
          on conflict (id) do update set
+           locked_by = 'demo-seed',
            trace_id = excluded.trace_id,
            application = excluded.application,
            subject_type = excluded.subject_type,

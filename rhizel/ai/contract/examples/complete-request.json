@@ -1,0 +1,6 @@
+{
+  "outcome": "root-cause",
+  "summary": "PriceMapper.toDto reads `currency` from a null price after the 2.4 migration.",
+  "confidence": 0.82,
+  "graphVersion": "rca-0.1.0"
+}

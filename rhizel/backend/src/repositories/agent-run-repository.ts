@@ -17,7 +17,7 @@ import { getDb } from '../db/client';
 /** Agent investigations: who or what started them, what they looked at, and what they found. */
 
 export const AGENTS: AgentId[] = ['rca'];
-export const RUN_STATUSES: AgentRunStatus[] = ['queued', 'running', 'succeeded', 'failed', 'cancelled'];
+export const RUN_STATUSES: AgentRunStatus[] = ['queued', 'running', 'awaiting_approval', 'succeeded', 'failed', 'cancelled'];
 export const RUN_TRIGGERS: AgentTrigger[] = ['new-error-group', 'regression', 'slo-breach', 'incident', 'manual'];
 export const RUN_SUBJECTS: AgentRunSubject[] = ['error-group', 'trace', 'incident', 'slo'];
 export const RUN_OUTCOMES: AgentRunOutcome[] = ['root-cause', 'fix-suggested', 'pr-opened', 'no-cause'];

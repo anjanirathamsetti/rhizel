@@ -1,0 +1,8 @@
+{
+  "checkpointNs": "",
+  "checkpointId": "1efb2c3d-0000-6000-8000-000000000001",
+  "parentCheckpointId": "1efb2c3d-0000-6000-8000-000000000000",
+  "type": "msgpack",
+  "checkpoint": "gqF2AaJpZNkkMWVmYjJjM2Q=",
+  "metadata": { "source": "loop", "step": 1 }
+}

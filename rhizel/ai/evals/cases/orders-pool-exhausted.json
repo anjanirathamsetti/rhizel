@@ -1,0 +1,202 @@
+{
+  "id": "orders-pool-exhausted",
+  "description": "PoolExhaustedError: Timeout acquiring client from pg pool after 5000ms in OrderRepository.save",
+  "evidence": {
+    "version": 1,
+    "builtAt": 1764686400000,
+    "subject": {
+      "type": "error-group",
+      "id": "824e1d8799db",
+      "label": "PoolExhaustedError in OrderRepository.save"
+    },
+    "application": "orders-api",
+    "environment": "production",
+    "fingerprint": "824e1d8799db",
+    "trace": {
+      "id": "b03618507c88afcb2a37b38ff0d0048d",
+      "name": "POST /api/checkout",
+      "kind": "http",
+      "startTime": 1764686340000,
+      "durationMs": 5240,
+      "status": "error",
+      "http": {
+        "method": "POST",
+        "route": "/api/checkout",
+        "path": "/api/checkout",
+        "statusCode": 503
+      },
+      "sdk": {
+        "language": "node",
+        "name": "@rhizel/node-tracer",
+        "version": "0.1.0"
+      },
+      "spanCount": 4,
+      "failingSpanId": "s4",
+      "path": [
+        {
+          "id": "s1",
+          "name": "POST /api/checkout",
+          "kind": "http",
+          "status": "error",
+          "durationMs": 5240,
+          "depth": 0
+        },
+        {
+          "id": "s2",
+          "name": "CheckoutService.place",
+          "kind": "service",
+          "status": "error",
+          "durationMs": 5230,
+          "depth": 1
+        },
+        {
+          "id": "s4",
+          "name": "OrderRepository.save",
+          "kind": "repository",
+          "status": "error",
+          "durationMs": 5001,
+          "depth": 2,
+          "error": {
+            "name": "PoolExhaustedError",
+            "message": "Timeout acquiring client from pg pool after 5000ms"
+          }
+        }
+      ],
+      "around": [
+        {
+          "id": "s3",
+          "name": "FraudClient.score",
+          "kind": "service",
+          "status": "ok",
+          "durationMs": 2900,
+          "depth": 2,
+          "outbound": {
+            "method": "POST",
+            "host": "fraud.internal",
+            "path": "/score",
+            "statusCode": 200
+          }
+        }
+      ],
+      "outbound": []
+    },
+    "stack": [
+      {
+        "fn": "OrderRepository.save",
+        "file": "/app/src/orders/order.repository.ts",
+        "line": 40,
+        "column": 9
+      }
+    ],
+    "sources": [
+      {
+        "project": "orders-api",
+        "type": "backend",
+        "repo": "acme/orders",
+        "branch": "main",
+        "paths": [],
+        "allowPullRequests": false
+      }
+    ],
+    "notes": [],
+    "tokens": 2500,
+    "errorGroup": {
+      "id": "824e1d8799db",
+      "name": "PoolExhaustedError",
+      "message": "Timeout acquiring client from pg pool after 5000ms",
+      "spanName": "OrderRepository.save",
+      "status": 503,
+      "count": 96,
+      "traces": 96,
+      "users": 88,
+      "firstSeen": 1764672000000,
+      "lastSeen": 1764686340000,
+      "routes": ["POST /api/checkout"]
+    }
+  },
+  "files": {
+    "src/checkout/checkout.service.ts": "async place(cart) {\n  return db.transaction(async (tx) => {\n    await tx.lock(cart.id);\n    const score = await fraud.score(cart); // ~3s\n    return orders.save(tx, cart, score);\n  });\n}\n",
+    "src/orders/order.repository.ts": "async save(tx, cart, score) {\n  return pool.connect().then(c => c.query(INSERT, [cart.id, score]));\n}\n"
+  },
+  "expected": {
+    "keywords": [["pool"], ["transaction", "connection"], ["fraud", "slow", "held"]],
+    "files": ["checkout.service.ts", "order.repository.ts"]
+  },
+  "scripted": {
+    "small": [
+      {
+        "tool_calls": [
+          {
+            "name": "Triage",
+            "args": {
+              "category": "infrastructure",
+              "summary": "Requests time out waiting for a pg connection; checkout holds a transaction across a slow fraud call.",
+              "worth_investigating": true,
+              "suspects": [
+                {
+                  "file": "/app/src/orders/order.repository.ts",
+                  "line": 40,
+                  "reason": "times out"
+                }
+              ],
+              "questions": ["What produced the bad value?"]
+            }
+          }
+        ]
+      }
+    ],
+    "mid": [
+      {
+        "tool_calls": [
+          {
+            "name": "get_file_contents",
+            "args": {
+              "owner": "acme",
+              "repo": "orders",
+              "path": "src/checkout/checkout.service.ts"
+            }
+          }
+        ]
+      },
+      {
+        "tool_calls": [
+          {
+            "name": "get_file_contents",
+            "args": {
+              "owner": "acme",
+              "repo": "orders",
+              "path": "src/orders/order.repository.ts"
+            }
+          }
+        ]
+      },
+      {
+        "text": "place() holds a transaction (one connection) while awaiting the ~3s fraud call, and save() takes a second connection from the pool."
+      },
+      {
+        "tool_calls": [
+          {
+            "name": "RcaFinding",
+            "args": {
+              "outcome": "fix-suggested",
+              "category": "code-bug",
+              "root_cause": "CheckoutService.place holds a database transaction open across the ~3s fraud call, and OrderRepository.save takes a second pool connection, so under load the pool is exhausted.",
+              "files": [
+                {
+                  "path": "src/checkout/checkout.service.ts",
+                  "line": 4
+                },
+                {
+                  "path": "src/orders/order.repository.ts",
+                  "line": 2
+                }
+              ],
+              "confidence": 0.72,
+              "fix": "Score fraud before opening the transaction and reuse tx in save."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,1 @@
+{ "tool": "triage", "input": { "node": "triage" }, "output": "Classified as a code defect in PriceMapper.", "durationMs": 1830 }

@@ -1,0 +1,30 @@
+{
+  "agent": {
+    "enabled": true,
+    "tools": {
+      "search_traces": true,
+      "get_trace": true,
+      "get_error_group": true,
+      "read_file": true,
+      "search_code": true,
+      "list_commits": true,
+      "blame": true,
+      "run_tests": false,
+      "open_pull_request": false,
+      "comment_incident": true
+    },
+    "autonomy": "suggest-fix",
+    "requireApproval": true,
+    "limits": {
+      "maxToolCalls": 40,
+      "maxMinutes": 10,
+      "maxRunsPerDay": 20
+    },
+    "pullRequests": {
+      "branchPrefix": "rhizel/fix-",
+      "reviewers": "",
+      "labels": "rhizel, ai-fix",
+      "draft": true
+    }
+  }
+}

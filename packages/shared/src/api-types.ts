@@ -560,7 +560,8 @@ export interface SecurityConfig {
 /* ------------------------------ agent runs ------------------------------ */
 
 export type AgentId = 'rca';
-export type AgentRunStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'cancelled';
+/** `awaiting_approval`: paused until a person approves (e.g. before a PR is opened); a resume job continues it */
+export type AgentRunStatus = 'queued' | 'running' | 'awaiting_approval' | 'succeeded' | 'failed' | 'cancelled';
 /** what a finished run produced */
 export type AgentRunOutcome = 'root-cause' | 'fix-suggested' | 'pr-opened' | 'no-cause';
 export type AgentRunSubject = 'error-group' | 'trace' | 'incident' | 'slo';
@@ -618,4 +619,37 @@ export interface AgentRunPage {
 /** GET /api/ai/runs/:id – one run with every step and tool call it made. */
 export interface AgentRunDetail extends AgentRun {
   steps: AgentRunStep[];
+  /** model usage and cost so far (public API only) */
+  usage?: AgentRunUsage;
+  /** what people said about the result (public API only) */
+  feedback?: AgentRunFeedback;
+}
+
+/** Model calls a run made, summed. */
+export interface AgentRunUsage {
+  calls: number;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  costUsd: number;
+}
+
+/** Votes on a run's result; `mine` is the signed-in person's own vote. */
+export interface AgentRunFeedback {
+  helpful: number;
+  notHelpful: number;
+  corrections: { by: string; cause: string; at: number }[];
+  mine?: { helpful: boolean; correctedCause?: string };
+}
+
+/** POST /api/ai/runs/:id/decision – member or admin approves or declines a paused action. */
+export interface AgentRunDecisionRequest {
+  approve: boolean;
+  reason?: string;
+}
+
+/** Stored in `agent_runs.resume_payload` and handed to the worker when a paused run resumes. */
+export interface AgentRunDecision extends AgentRunDecisionRequest {
+  by: { id: string; name: string };
 }

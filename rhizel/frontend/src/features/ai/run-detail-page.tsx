@@ -31,6 +31,8 @@ import { Input } from '@/components/ui/input';
 import { Tooltip } from '@/components/ui/tooltip';
 import { AiMark } from '@/features/ai/components/ai-primitives';
 import { FormattedFindings } from '@/features/ai/components/formatted-findings';
+import { RunApproval } from '@/features/ai/components/run-approval';
+import { RunFeedback } from '@/features/ai/components/run-feedback';
 import {
   ConfidenceBar,
   ErrorBadge,
@@ -41,10 +43,10 @@ import {
   TRIGGER_LABEL,
   TriggerCell,
 } from '@/features/ai/components/run-meta';
-import { useResource } from '@/lib/use-resource';
+import { setCached, useResource } from '@/lib/use-resource';
 import { cn, formatDateTime, formatMs, SEVERITY, timeAgo } from '@/lib/utils';
 import { AGENT_TOOLS } from '@rhizel/shared/config-defaults';
-import type { AgentRunDetail, AgentRunStep, AgentRunSubject } from '@rhizel/shared/api-types';
+import type { AgentRunDetail, AgentRunFeedback, AgentRunStep, AgentRunSubject, AgentRunUsage } from '@rhizel/shared/api-types';
 
 const TOOL_BY_ID = new Map<string, (typeof AGENT_TOOLS)[number]>(AGENT_TOOLS.map((t) => [t.id, t]));
 
@@ -202,8 +204,47 @@ function StepRow({ step, originAt, open, onToggle }: { step: AgentRunStep; origi
   );
 }
 
+const compact = (n: number) => (n >= 1_000_000 ? `${(n / 1_000_000).toFixed(1)}M` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n));
+
+/** Model tokens and cost of the run; cost shows only when the worker has prices configured. */
+function UsageStats({ usage }: { usage: AgentRunUsage }) {
+  const input = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
+  const cachedShare = input ? Math.round((usage.cacheReadTokens / input) * 100) : 0;
+  return (
+    <>
+      <Stat label="Model tokens">
+        <Tooltip
+          content={`${usage.calls} model call${usage.calls === 1 ? '' : 's'} · ${usage.inputTokens.toLocaleString()} input, ${usage.cacheReadTokens.toLocaleString()} read from the prompt cache, ${usage.cacheWriteTokens.toLocaleString()} written to it, ${usage.outputTokens.toLocaleString()} output`}
+        >
+          <span>
+            {compact(input)} in · {compact(usage.outputTokens)} out
+            {cachedShare > 0 && <span className="text-muted-foreground"> · {cachedShare}% cached</span>}
+          </span>
+        </Tooltip>
+      </Stat>
+      <Stat label="Cost">
+        {usage.costUsd > 0 ? (
+          `$${usage.costUsd < 0.01 ? usage.costUsd.toFixed(4) : usage.costUsd.toFixed(2)}`
+        ) : (
+          <Tooltip content="The AI worker has no model prices configured (RHIZEL_PRICE_SMALL / _MID / _LARGE).">
+            <span className="text-muted-foreground">not priced</span>
+          </Tooltip>
+        )}
+      </Stat>
+    </>
+  );
+}
+
 /** Findings footer row inside the Summary card, styled like Trace Summary's AI explanation row. */
-function FindingsBody({ run }: { run: AgentRunDetail }) {
+function FindingsBody({
+  run,
+  onFeedback,
+  onRunChange,
+}: {
+  run: AgentRunDetail;
+  onFeedback: (f: AgentRunFeedback) => void;
+  onRunChange: (updated: AgentRunDetail) => void;
+}) {
   if (run.status === 'failed') {
     return (
       <div className="border-t bg-destructive/[0.04] px-5 py-4">
@@ -220,6 +261,29 @@ function FindingsBody({ run }: { run: AgentRunDetail }) {
     );
   }
 
+  if (run.status === 'awaiting_approval') {
+    return (
+      <div className="border-t bg-gradient-to-r from-amber-500/[0.04] to-transparent">
+        <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
+          <div className="flex items-center gap-2.5">
+            <AiMark className="size-7 rounded-lg" />
+            <h3 className="text-sm font-semibold">Proposed fix</h3>
+            <StatusPill status="awaiting_approval" />
+          </div>
+          {run.summary && <CopyButton text={run.summary} />}
+        </div>
+        <div className="px-5 pb-5 pt-2 sm:pl-[60px]">
+          {run.summary ? (
+            <FormattedFindings summary={run.summary} />
+          ) : (
+            <p className="text-xs text-muted-foreground">This investigation is paused until someone approves its proposed change.</p>
+          )}
+        </div>
+        <RunApproval runId={run.id} onChange={onRunChange} />
+      </div>
+    );
+  }
+
   if (run.outcome || run.summary) {
     return (
       <div className="border-t bg-gradient-to-r from-violet-500/[0.035] to-transparent">
@@ -227,7 +291,7 @@ function FindingsBody({ run }: { run: AgentRunDetail }) {
           <div className="flex items-center gap-2.5">
             <AiMark className="size-7 rounded-lg" />
             <h3 className="text-sm font-semibold">Findings</h3>
-            {run.outcome && <OutcomePill outcome={run.outcome} linkPr={false} />}
+            {run.outcome && <OutcomePill outcome={run.outcome} prUrl={run.prUrl} />}
           </div>
           {run.summary && <CopyButton text={run.summary} />}
         </div>
@@ -238,6 +302,7 @@ function FindingsBody({ run }: { run: AgentRunDetail }) {
             <p className="text-xs text-muted-foreground">No written summary was recorded for this run.</p>
           )}
         </div>
+        {run.status === 'succeeded' && run.feedback && <RunFeedback runId={run.id} feedback={run.feedback} onChange={onFeedback} />}
       </div>
     );
   }
@@ -426,6 +491,7 @@ function RunDetailInner({ id }: { id: string }) {
                 <Stat label="Duration">{run.durationMs !== undefined ? formatMs(run.durationMs) : '—'}</Stat>
                 <Stat label="Tool calls">{run.steps.length}</Stat>
                 <Stat label="Confidence">{run.confidence !== undefined ? `${Math.round(run.confidence * 100)}%` : '—'}</Stat>
+                {run.usage && run.usage.calls > 0 && <UsageStats usage={run.usage} />}
                 {(run.outcome || run.status === 'failed') && (
                   <div className="px-5 py-3">
                     <div className="text-[11px] text-muted-foreground">Result</div>
@@ -440,7 +506,11 @@ function RunDetailInner({ id }: { id: string }) {
                 )}
               </div>
 
-              <FindingsBody run={run} />
+              <FindingsBody
+                run={run}
+                onFeedback={(feedback) => setCached(url, { run: { ...run, feedback } })}
+                onRunChange={(updated) => setCached(url, { run: updated })}
+              />
             </Card>
 
             {/* Tool calls */}

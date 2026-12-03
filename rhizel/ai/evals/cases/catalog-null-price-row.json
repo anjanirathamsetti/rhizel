@@ -1,0 +1,212 @@
+{
+  "id": "catalog-null-price-row",
+  "description": "TypeError: Cannot read properties of null (reading 'toFixed') in ProductMapper.toListing",
+  "evidence": {
+    "version": 1,
+    "builtAt": 1764686400000,
+    "subject": {
+      "type": "error-group",
+      "id": "3048966a0996",
+      "label": "TypeError in ProductMapper.toListing"
+    },
+    "application": "catalog-api",
+    "environment": "production",
+    "fingerprint": "3048966a0996",
+    "trace": {
+      "id": "c29962fbc173f952fb37da9aaaba1a77",
+      "name": "GET /api/products/:id",
+      "kind": "http",
+      "startTime": 1764686340000,
+      "durationMs": 5,
+      "status": "error",
+      "http": {
+        "method": "GET",
+        "route": "/api/products/:id",
+        "path": "/api/products/42",
+        "statusCode": 500
+      },
+      "sdk": {
+        "language": "node",
+        "name": "@rhizel/node-tracer",
+        "version": "0.1.0"
+      },
+      "spanCount": 4,
+      "failingSpanId": "s4",
+      "path": [
+        {
+          "id": "s1",
+          "name": "GET /api/products/:id",
+          "kind": "http",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 0
+        },
+        {
+          "id": "s2",
+          "name": "ProductService.get",
+          "kind": "service",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 1
+        },
+        {
+          "id": "s4",
+          "name": "ProductMapper.toListing",
+          "kind": "function",
+          "status": "error",
+          "durationMs": 5,
+          "depth": 2,
+          "args": [
+            {
+              "sku": "SKU-1182",
+              "price": null,
+              "currency": "USD"
+            }
+          ],
+          "error": {
+            "name": "TypeError",
+            "message": "Cannot read properties of null (reading 'toFixed')"
+          }
+        }
+      ],
+      "around": [
+        {
+          "id": "s3",
+          "name": "ProductRepository.findBySku",
+          "kind": "repository",
+          "status": "ok",
+          "durationMs": 5,
+          "depth": 2,
+          "args": ["SKU-1182"],
+          "result": {
+            "sku": "SKU-1182",
+            "price": null,
+            "imported_by": "csv-import"
+          }
+        }
+      ],
+      "outbound": []
+    },
+    "stack": [
+      {
+        "fn": "ProductMapper.toListing",
+        "file": "/app/src/products/product.mapper.ts",
+        "line": 12,
+        "column": 30
+      }
+    ],
+    "sources": [
+      {
+        "project": "catalog-api",
+        "type": "backend",
+        "repo": "acme/catalog",
+        "branch": "main",
+        "paths": [],
+        "allowPullRequests": false
+      }
+    ],
+    "notes": [],
+    "tokens": 2500,
+    "errorGroup": {
+      "id": "3048966a0996",
+      "name": "TypeError",
+      "message": "Cannot read properties of null (reading 'toFixed')",
+      "spanName": "ProductMapper.toListing",
+      "status": 500,
+      "count": 9,
+      "traces": 9,
+      "users": 7,
+      "firstSeen": 1764672000000,
+      "lastSeen": 1764686340000,
+      "routes": ["GET /api/products/:id"]
+    },
+    "comparison": {
+      "traceId": "00000000000000000000000000000001",
+      "durationMs": 18,
+      "path": [
+        {
+          "id": "s3",
+          "name": "ProductRepository.findBySku",
+          "kind": "repository",
+          "status": "ok",
+          "durationMs": 5,
+          "depth": 2,
+          "args": ["SKU-0001"],
+          "result": {
+            "sku": "SKU-0001",
+            "price": 19.99
+          }
+        }
+      ]
+    }
+  },
+  "files": {
+    "src/products/product.mapper.ts": "export function toListing(p: ProductRow) {\n  return { sku: p.sku, price: p.price.toFixed(2) };\n}\n"
+  },
+  "expected": {
+    "category": "bad-data",
+    "keywords": [["price"], ["null"], ["import", "row", "data"]],
+    "files": ["product.mapper.ts"]
+  },
+  "scripted": {
+    "small": [
+      {
+        "tool_calls": [
+          {
+            "name": "Triage",
+            "args": {
+              "category": "bad-data",
+              "summary": "SKU-1182 has a null price in the database (from the CSV import); the mapper assumes a price.",
+              "worth_investigating": true,
+              "suspects": [
+                {
+                  "file": "/app/src/products/product.mapper.ts",
+                  "line": 12,
+                  "reason": "calls toFixed"
+                }
+              ],
+              "questions": ["What produced the bad value?"]
+            }
+          }
+        ]
+      }
+    ],
+    "mid": [
+      {
+        "tool_calls": [
+          {
+            "name": "get_file_contents",
+            "args": {
+              "owner": "acme",
+              "repo": "catalog",
+              "path": "src/products/product.mapper.ts"
+            }
+          }
+        ]
+      },
+      {
+        "text": "The mapper calls p.price.toFixed; the repository row for SKU-1182 has price null and imported_by csv-import."
+      },
+      {
+        "tool_calls": [
+          {
+            "name": "RcaFinding",
+            "args": {
+              "outcome": "fix-suggested",
+              "category": "bad-data",
+              "root_cause": "Product SKU-1182 was imported by the CSV import with a null price, and ProductMapper.toListing calls price.toFixed without handling missing prices.",
+              "files": [
+                {
+                  "path": "src/products/product.mapper.ts",
+                  "line": 2
+                }
+              ],
+              "confidence": 0.74,
+              "fix": "Fix the row and reject null prices in the import; show missing prices as unavailable."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}
