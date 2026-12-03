@@ -425,6 +425,55 @@ export interface SourcesResponse {
   githubConnected: boolean;
 }
 
+/* --------------------------- connection tests -------------------------- */
+
+/** One step of a connection test, e.g. "Credentials" or "Model responds". */
+export interface ConnectionCheck {
+  label: string;
+  ok: boolean;
+  /** what was found, or why it failed (never a secret) */
+  detail?: string;
+  durationMs?: number;
+}
+
+export interface ConnectionTestResult {
+  ok: boolean;
+  /** one-line outcome, e.g. "Connected to anthropic.claude-opus-5-5 in us-east-1" */
+  message: string;
+  checks: ConnectionCheck[];
+  testedAt: number;
+}
+
+/** POST /api/ai/models/test – the body may carry unsaved provider fields to test before saving. */
+export interface ModelTestRequest {
+  config?: Partial<Pick<AiConfig, 'provider' | 'model' | 'baseUrl' | 'region' | 'projectId'>>;
+}
+
+export interface ModelTestResult extends ConnectionTestResult {
+  provider: AiProvider;
+  model: string;
+}
+
+/** Access to one repository listed in Sources. */
+export interface RepositoryCheck {
+  repo: string;
+  branch: string;
+  ok: boolean;
+  detail?: string;
+  /** the credentials can push (needed when agents may open pull requests) */
+  canWrite?: boolean;
+  /** some project allows agents to open pull requests here */
+  pullRequestsAllowed: boolean;
+}
+
+/** POST /api/ai/github/test – checks the server's GitHub credentials and every repository in Sources. */
+export interface GithubTestResult extends ConnectionTestResult {
+  auth?: 'token' | 'app';
+  /** user login (token) or app name (GitHub App) */
+  identity?: string;
+  repositories: RepositoryCheck[];
+}
+
 export type AgentTrigger = 'new-error-group' | 'regression' | 'slo-breach' | 'incident' | 'manual';
 export type AgentToolId =
   | 'search_traces'
@@ -523,6 +572,8 @@ export interface AgentRun {
   trigger: AgentTrigger;
   triggeredBy?: { id?: string; name: string };
   application?: string;
+  /** primary trace inspected by this run (32-hex trace ID when available) */
+  traceId?: string;
   subjectType: AgentRunSubject;
   subjectId: string;
   /** human label, e.g. "TypeError in PriceMapper.toDto" */
@@ -551,7 +602,7 @@ export interface AgentRunStep {
   at: number;
 }
 
-export type AgentRunSort = 'created' | 'duration' | 'status' | 'application' | 'toolCalls';
+export type AgentRunSort = 'created' | 'duration' | 'status' | 'application' | 'confidence' | 'toolCalls';
 
 export interface AgentRunPage {
   runs: AgentRun[];
@@ -560,4 +611,11 @@ export interface AgentRunPage {
   pageSize: number;
   /** values present in the data, for filter menus */
   facets: { applications: string[]; triggeredBy: string[] };
+  /** totals across all runs (unfiltered), for quick-filter KPI chips */
+  stats?: { all: number; active: number; succeeded: number; prsOpened: number; failed: number };
+}
+
+/** GET /api/ai/runs/:id – one run with every step and tool call it made. */
+export interface AgentRunDetail extends AgentRun {
+  steps: AgentRunStep[];
 }

@@ -1,26 +1,37 @@
 'use client';
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowRight,
   ArrowUp,
   ArrowUpDown,
+  Boxes,
   Check,
+  ChevronRight,
   CircleDashed,
-  ExternalLink,
   Gauge,
   GitCompareArrows,
   History,
+  Loader2,
   type LucideIcon,
   NotebookPen,
+  Pause,
+  Play,
+  RefreshCw,
   Search,
+  Sparkles,
   Workflow,
   X,
-  Zap,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
+import { ExportPdfButton } from '@/components/print/export-pdf-button';
+import { CopyButton } from '@/components/data-display/json-view';
 import { Pagination, filterKeyOf, usePageState } from '@/components/data-display/pagination';
+import { AppBadge } from '@/components/data-display/trace-badges';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -29,46 +40,32 @@ import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
 import { Tooltip } from '@/components/ui/tooltip';
 import { useConfigValue } from '@/lib/use-config';
-import { sendJson, setCached, useResource } from '@/lib/use-resource';
-import { useFilters } from '@/lib/url-filters';
-import { cn, formatDateTime, formatMs, timeAgo } from '@/lib/utils';
+import { invalidate, sendJson, setCached, useResource } from '@/lib/use-resource';
+import { useFilters, useLiveRefresh } from '@/lib/url-filters';
+import { useLive } from '@/components/layout/providers';
+import { cn, formatDateTime, formatMs, SEVERITY, timeAgo } from '@/lib/utils';
 import { AGENT_TRIGGERS } from '@rhizel/shared/config-defaults';
-import type {
-  AgentConfig,
-  AgentRun,
-  AgentRunOutcome,
-  AgentRunPage,
-  AgentRunSort,
-  AgentRunStatus,
-  SourcesResponse,
-} from '@rhizel/shared/api-types';
+import {
+  ConfidenceBar,
+  extractHighLevelSummary,
+  ErrorBadge,
+  OutcomePill,
+  parseSubjectHeadline,
+  renderInlineCode,
+  STATUS,
+  StatusPill,
+  SUBJECT,
+  TRIGGER_LABEL,
+  TriggerCell,
+} from '@/features/ai/components/run-meta';
+import type { AgentConfig, AgentRun, AgentRunPage, AgentRunSort, AgentRunStatus, SourcesResponse } from '@rhizel/shared/api-types';
 
 const PROVIDER_LABEL: Record<string, string> = { bedrock: 'Amazon Bedrock', vertex: 'Vertex AI', bifrost: 'Bifrost' };
-
-const TRIGGER_LABEL: Record<string, string> = {
-  'new-error-group': 'New error',
-  regression: 'Regression',
-  'slo-breach': 'SLO breach',
-  incident: 'Incident',
-  manual: 'On request',
+const AUTONOMY_LABEL: Record<AgentConfig['autonomy'], string> = {
+  report: 'Report only',
+  'suggest-fix': 'Suggests fixes',
+  'draft-pr': 'Opens draft PRs',
 };
-
-const STATUS: Record<AgentRunStatus, { label: string; className: string; dot: string }> = {
-  queued: { label: 'Queued', className: 'bg-muted text-muted-foreground', dot: 'bg-muted-foreground/60' },
-  running: { label: 'Running', className: 'bg-sky-500/10 text-sky-700 dark:text-sky-300', dot: 'bg-sky-500 animate-pulse' },
-  succeeded: { label: 'Succeeded', className: 'bg-success/12 text-success', dot: 'bg-success' },
-  failed: { label: 'Failed', className: 'bg-destructive/12 text-destructive', dot: 'bg-destructive' },
-  cancelled: { label: 'Cancelled', className: 'bg-muted text-muted-foreground', dot: 'bg-muted-foreground/40' },
-};
-
-const OUTCOME: Record<AgentRunOutcome, string> = {
-  'root-cause': 'Root cause',
-  'fix-suggested': 'Fix suggested',
-  'pr-opened': 'PR opened',
-  'no-cause': 'No cause found',
-};
-
-const SUBJECT: Record<string, string> = { 'error-group': 'Error group', trace: 'Trace', incident: 'Incident', slo: 'SLO' };
 
 const PLANNED: { name: string; description: string; icon: LucideIcon }[] = [
   { name: 'Incident scribe', description: 'Keeps incidents updated and drafts the postmortem.', icon: NotebookPen },
@@ -78,79 +75,114 @@ const PLANNED: { name: string; description: string; icon: LucideIcon }[] = [
 
 /* --------------------------------- pieces --------------------------------- */
 
-function Ready({ ok, label, href }: { ok: boolean; label: string; href: string }) {
+function ReadyPill({ ok, label, href }: { ok: boolean; label: string; href: string }) {
   return (
-    <Link href={href} className="inline-flex items-center gap-1.5 text-xs hover:underline">
-      {ok ? <Check className="size-3.5 text-success" /> : <CircleDashed className="size-3.5 text-muted-foreground" />}
-      <span className={ok ? 'text-foreground' : 'text-muted-foreground'}>{label}</span>
+    <Link
+      href={href}
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition-colors hover:bg-accent',
+        ok ? 'border-border bg-card text-foreground' : 'border-dashed text-muted-foreground',
+      )}
+    >
+      {ok ? <Check className="size-3 text-success" /> : <CircleDashed className="size-3 text-muted-foreground" />}
+      <span>{label}</span>
     </Link>
   );
 }
 
-function initials(name: string) {
-  return name
-    .split(/[\s@._-]+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((p) => p[0]!.toUpperCase())
-    .join('');
-}
-
-function TriggerCell({ run }: { run: AgentRun }) {
-  if (run.trigger === 'manual')
-    return (
-      <span className="inline-flex items-center gap-2">
-        <span className="grid size-6 shrink-0 place-items-center rounded-full bg-brand/12 text-[10px] font-semibold text-brand">
-          {initials(run.triggeredBy?.name ?? '?')}
-        </span>
-        <span className="min-w-0">
-          <span className="block truncate text-xs font-medium">{run.triggeredBy?.name ?? 'Someone'}</span>
-          <span className="block text-[11px] text-muted-foreground">Manual</span>
-        </span>
-      </span>
-    );
-  return (
-    <span className="inline-flex items-center gap-2">
-      <span className="grid size-6 shrink-0 place-items-center rounded-full bg-amber-500/10 text-amber-600 dark:text-amber-400">
-        <Zap className="size-3" />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-xs font-medium">Automatic</span>
-        <span className="block whitespace-nowrap text-[11px] text-muted-foreground">{TRIGGER_LABEL[run.trigger] ?? run.trigger}</span>
-      </span>
-    </span>
-  );
-}
-
-function StatusPill({ status }: { status: AgentRunStatus }) {
-  const s = STATUS[status];
-  return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium', s.className)}>
-      <span className={cn('size-1.5 rounded-full', s.dot)} />
-      {s.label}
-    </span>
-  );
-}
-
 function ResultCell({ run }: { run: AgentRun }) {
-  if (run.status === 'failed') return <span className="line-clamp-1 text-xs text-destructive">{run.error ?? 'Run failed'}</span>;
+  if (run.status === 'failed') return <ErrorBadge error={run.error} />;
   if (!run.outcome) return <span className="text-xs text-muted-foreground/60">—</span>;
+  return <OutcomePill outcome={run.outcome} prUrl={run.prUrl} />;
+}
+
+/** Prettified high-level preview shown when hovering a Trace ID cell in the Runs table. */
+function TraceHoverPreview({ run, traceId }: { run: AgentRun; traceId: string }) {
+  const parsed = parseSubjectHeadline(run.subjectLabel);
+  const takeaway = extractHighLevelSummary(run.summary);
+
   return (
-    <span className="flex min-w-0 items-center gap-1.5 whitespace-nowrap text-xs">
-      {run.prUrl ? (
-        <a
-          href={run.prUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-1 font-medium text-brand hover:underline"
-        >
-          {OUTCOME[run.outcome]} <ExternalLink className="size-3" />
-        </a>
-      ) : (
-        <span className="font-medium">{OUTCOME[run.outcome]}</span>
+    <div className="w-[24rem] max-w-[85vw] space-y-2.5 p-3.5 text-left">
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
+          {parsed.kindLabel ? (
+            <span
+              className={cn(
+                'inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-medium',
+                SEVERITY.error.soft,
+                SEVERITY.error.text,
+              )}
+            >
+              <AlertTriangle className="size-3" />
+              {parsed.kindLabel}
+            </span>
+          ) : (
+            <Badge tone="brand">{SUBJECT[run.subjectType] ?? run.subjectType}</Badge>
+          )}
+          {parsed.spanName && (
+            <>
+              <span className="shrink-0 text-muted-foreground">in</span>
+              <span className="truncate font-mono text-foreground">{parsed.spanName}</span>
+            </>
+          )}
+        </div>
+        <StatusPill status={run.status} />
+      </div>
+
+      <div className="text-[13px] font-semibold leading-snug text-foreground">{parsed.headline}</div>
+
+      {run.status === 'failed' && run.error ? (
+        <p className="line-clamp-3 rounded-md border border-destructive/25 bg-destructive/[0.05] px-2.5 py-1.5 text-[11.5px] leading-relaxed text-destructive">
+          {run.error}
+        </p>
+      ) : takeaway ? (
+        <p className="line-clamp-3 text-[11.5px] leading-relaxed text-muted-foreground">{renderInlineCode(takeaway)}</p>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2">
+          {run.application && (
+            <span className="inline-flex items-center gap-1 font-mono text-foreground/85">
+              <Boxes className="size-3 text-muted-foreground" />
+              {run.application}
+            </span>
+          )}
+          <span className="font-mono text-[10.5px] text-muted-foreground/80">{traceId.slice(0, 12)}…</span>
+        </div>
+        {run.outcome ? <OutcomePill outcome={run.outcome} linkPr={false} /> : <span>{SUBJECT[run.subjectType] ?? run.subjectType}</span>}
+      </div>
+    </div>
+  );
+}
+
+function RunStatPill({
+  label,
+  value,
+  dot,
+  active,
+  onClick,
+}: {
+  label: string;
+  value: number | undefined;
+  dot?: string;
+  active?: boolean;
+  onClick?: () => void;
+}) {
+  const Comp = onClick ? 'button' : 'div';
+  return (
+    <Comp
+      type={onClick ? 'button' : undefined}
+      onClick={onClick}
+      className={cn(
+        'flex items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs transition-colors',
+        onClick && 'cursor-pointer hover:bg-accent/50',
+        active ? 'border-brand/50 bg-brand/[0.06] text-foreground' : 'border-transparent bg-muted/40 text-muted-foreground',
       )}
-      {run.confidence !== undefined && <span className="text-muted-foreground">{Math.round(run.confidence * 100)}%</span>}
-    </span>
+    >
+      {dot && <span className={cn('size-1.5 shrink-0 rounded-full', dot)} />}
+      <span>{label}</span>
+      <span className="font-mono font-semibold tabular-nums text-foreground">{value !== undefined ? value.toLocaleString() : '–'}</span>
+    </Comp>
   );
 }
 
@@ -191,6 +223,7 @@ function SortTh({
 /* ---------------------------------- runs ---------------------------------- */
 
 function Runs() {
+  const router = useRouter();
   const { sp, set } = useFilters();
   const status = sp.get('status') ?? '';
   const trigger = sp.get('trigger') ?? '';
@@ -214,18 +247,52 @@ function Runs() {
   for (const [k, v] of Object.entries({ status, trigger, app, by, q, sort, dir })) if (v) qs.set(k, v);
   qs.set('page', String(pg.page));
   qs.set('size', String(pg.size));
-  const { data, loading } = useResource<AgentRunPage>(`/api/ai/runs?${qs}`);
+  const { data, loading, reload } = useResource<AgentRunPage>(`/api/ai/runs?${qs}`);
+  const [seeding, setSeeding] = useState(false);
+
+  const loadSamples = () => {
+    setSeeding(true);
+    sendJson<{ applicationsAdded: number; runsAdded: number }>('/api/ai/seed', 'POST')
+      .then(async () => {
+        await Promise.all([reload(), invalidate('/api/ai/sources')]);
+        toast('Sample runs and sources loaded');
+      })
+      .catch((e: Error) => toast(e.message, 'error'))
+      .finally(() => setSeeding(false));
+  };
   const [last, setLast] = useState<AgentRunPage>();
   useEffect(() => {
     if (data) setLast(data);
   }, [data]);
   const shown = data ?? last;
 
+  // near real time: re-read this page whenever a run is created or changes (SSE), with a slow poll as fallback
+  const { live, setLive } = useLive();
+  useLiveRefresh(() => void reload(), live, 15_000, '/api/ai/runs/stream');
+
+  // briefly highlight runs that appear while the same view stays open (not when filters or pages change)
+  const viewKey = qs.toString();
+  const seen = useRef<{ key: string; ids: Set<string> } | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    if (!data) return;
+    const ids = new Set(data.runs.map((r) => r.id));
+    const prev = seen.current;
+    seen.current = { key: viewKey, ids };
+    if (!prev || prev.key !== viewKey) return;
+    const added = [...ids].filter((id) => !prev.ids.has(id));
+    if (!added.length) return;
+    setFresh(new Set(added));
+    const t = setTimeout(() => setFresh(new Set()), 2500);
+    return () => clearTimeout(t);
+  }, [data, viewKey]);
+
   const filtered = !!(status || trigger || app || by || q);
   const onSort = (k: AgentRunSort) =>
     set(sort === k ? { dir: dir === 'desc' ? 'asc' : '' } : { sort: k === 'created' ? '' : k, dir: k === 'application' ? 'asc' : '' });
 
   const facets = shown?.facets ?? { applications: [], triggeredBy: [] };
+  const stats = shown?.stats;
   const triggerOptions = useMemo(
     () => [
       { value: 'auto', label: 'Automatic (any)' },
@@ -237,11 +304,36 @@ function Runs() {
 
   return (
     <section className="space-y-3">
-      <div className="flex items-baseline justify-between gap-3 px-0.5">
-        <h2 className="text-sm font-semibold">
-          Runs
-          {shown && <span className="ml-2 font-normal tabular-nums text-muted-foreground">{shown.total.toLocaleString()}</span>}
-        </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-0.5">
+        <div className="flex items-baseline gap-2">
+          <h2 className="text-sm font-semibold">Recent runs</h2>
+          {shown && <span className="font-mono text-xs tabular-nums text-muted-foreground">{shown.total.toLocaleString()}</span>}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <RunStatPill label="All" value={stats?.all} active={!status} onClick={() => set({ status: '' })} />
+          <RunStatPill
+            label="Running"
+            value={stats?.active}
+            dot="bg-sky-500"
+            active={status === 'running'}
+            onClick={() => set({ status: status === 'running' ? '' : 'running' })}
+          />
+          <RunStatPill
+            label="Succeeded"
+            value={stats?.succeeded}
+            dot="bg-success"
+            active={status === 'succeeded'}
+            onClick={() => set({ status: status === 'succeeded' ? '' : 'succeeded' })}
+          />
+          <RunStatPill
+            label="Failed"
+            value={stats?.failed}
+            dot="bg-destructive"
+            active={status === 'failed'}
+            onClick={() => set({ status: status === 'failed' ? '' : 'failed' })}
+          />
+          <RunStatPill label="PRs opened" value={stats?.prsOpened} dot="bg-violet-500" />
+        </div>
       </div>
 
       <Card className="overflow-hidden">
@@ -251,7 +343,7 @@ function Runs() {
             <Input
               value={text}
               onChange={(e) => setText(e.target.value)}
-              placeholder="Search error, application or person"
+              placeholder="Search trace ID, error, app or person"
               className="h-8 pl-8 text-xs"
               aria-label="Search runs"
             />
@@ -309,54 +401,110 @@ function Runs() {
               <X /> Clear
             </Button>
           )}
+          <div className="ml-auto flex items-center gap-1.5">
+            <Tooltip
+              content={live ? 'Live: updates as runs start, progress and finish. Click to pause.' : 'Paused. Click to resume live updates.'}
+            >
+              <Button variant="outline" size="sm" onClick={() => setLive(!live)} className={cn(live && 'border-success/40')}>
+                {live ? (
+                  <>
+                    <span className="size-1.5 rounded-full bg-success animate-pulse-dot" /> Live <Pause className="text-muted-foreground" />
+                  </>
+                ) : (
+                  <>
+                    <Play /> Paused
+                  </>
+                )}
+              </Button>
+            </Tooltip>
+            <Tooltip content="Refresh runs">
+              <Button variant="outline" size="icon" onClick={() => void reload()} aria-label="Refresh runs">
+                <RefreshCw className={cn(loading && 'animate-spin')} />
+              </Button>
+            </Tooltip>
+            <ExportPdfButton
+              report="ai/agents"
+              variant="table"
+              noun="runs"
+              params={{ q: text.trim() || undefined }}
+              disabled={!shown || shown.total === 0}
+            />
+          </div>
         </div>
 
         <div className={cn('overflow-x-auto transition-opacity', loading && shown && 'opacity-60')}>
-          <table className="w-full min-w-[880px] text-sm">
+          <table className="w-full min-w-[860px] text-sm">
             <thead>
               <tr className="border-b bg-muted/40 text-left text-[11px] text-muted-foreground">
-                <th className="h-9 px-4 font-medium uppercase tracking-wider">Investigated</th>
+                <th className="h-9 px-4 font-medium uppercase tracking-wider">Trace ID</th>
                 <SortTh label="Application" k="application" sort={sort} dir={dir} onSort={onSort} className="px-3" />
                 <th className="h-9 px-3 font-medium uppercase tracking-wider">Trigger</th>
                 <SortTh label="Status" k="status" sort={sort} dir={dir} onSort={onSort} className="px-3" />
                 <th className="h-9 px-3 font-medium uppercase tracking-wider">Result</th>
-                <SortTh label="Tools" k="toolCalls" sort={sort} dir={dir} onSort={onSort} className="px-3 text-right" />
+                <SortTh label="Confidence" k="confidence" sort={sort} dir={dir} onSort={onSort} className="px-3 text-right" />
                 <SortTh label="Duration" k="duration" sort={sort} dir={dir} onSort={onSort} className="px-3 text-right" />
-                <SortTh label="Started" k="created" sort={sort} dir={dir} onSort={onSort} className="pl-3 pr-4" />
+                <SortTh label="Started" k="created" sort={sort} dir={dir} onSort={onSort} className="pl-3 pr-2" />
+                <th className="h-9 w-8" />
               </tr>
             </thead>
             <tbody>
-              {shown?.runs.map((run) => (
-                <tr key={run.id} className="border-b align-middle last:border-0 hover:bg-accent/30">
-                  <td className="max-w-[22rem] px-4 py-2.5">
-                    <div className="truncate font-mono text-[13px] font-medium" title={run.subjectLabel}>
-                      {run.subjectLabel}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">{SUBJECT[run.subjectType] ?? run.subjectType} · RCA agent</div>
-                  </td>
-                  <td className="px-3 py-2.5 font-mono text-xs">
-                    {run.application ?? <span className="text-muted-foreground/60">—</span>}
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <TriggerCell run={run} />
-                  </td>
-                  <td className="px-3 py-2.5">
-                    <StatusPill status={run.status} />
-                  </td>
-                  <td className="max-w-[14rem] px-3 py-2.5">
-                    <ResultCell run={run} />
-                  </td>
-                  <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums">{run.toolCalls || '—'}</td>
-                  <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums">
-                    {run.durationMs !== undefined ? formatMs(run.durationMs) : <span className="text-muted-foreground/60">—</span>}
-                  </td>
-                  <td className="whitespace-nowrap pl-3 pr-4 py-2.5 text-xs text-muted-foreground">
-                    <Tooltip content={formatDateTime(run.createdAt)}>
-                      <span>{timeAgo(run.createdAt)}</span>
-                    </Tooltip>
-                  </td>
-                </tr>
-              ))}
+              {shown?.runs.map((run) => {
+                const href = `/ai/agents/runs/${encodeURIComponent(run.id)}`;
+                const traceId = run.traceId ?? (run.subjectType === 'trace' ? run.subjectId : run.subjectId);
+                return (
+                  <tr
+                    key={run.id}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('a,button')) return;
+                      router.push(href);
+                    }}
+                    className={cn(
+                      'group cursor-pointer border-b align-middle transition-colors duration-700 last:border-0 hover:bg-accent/35',
+                      fresh.has(run.id) && 'bg-brand/[0.06]',
+                    )}
+                  >
+                    <td className="max-w-[18rem] px-4 py-2.5">
+                      <Tooltip side="bottom" className="max-w-none p-0" content={<TraceHoverPreview run={run} traceId={traceId} />}>
+                        <div className="inline-flex max-w-full items-center gap-1.5">
+                          <Link
+                            href={href}
+                            className="truncate font-mono text-[12.5px] font-medium text-foreground group-hover:text-brand group-hover:underline"
+                          >
+                            {traceId}
+                          </Link>
+                          <CopyButton text={traceId} className="size-5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+                        </div>
+                      </Tooltip>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      {run.application ? <AppBadge name={run.application} /> : <span className="text-xs text-muted-foreground/60">—</span>}
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <TriggerCell run={run} />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <StatusPill status={run.status} />
+                    </td>
+                    <td className="max-w-[14rem] px-3 py-2.5">
+                      <ResultCell run={run} />
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <ConfidenceBar value={run.confidence} className="justify-end" />
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono text-xs tabular-nums">
+                      {run.durationMs !== undefined ? formatMs(run.durationMs) : <span className="text-muted-foreground/60">—</span>}
+                    </td>
+                    <td className="whitespace-nowrap py-2.5 pl-3 pr-2 text-xs text-muted-foreground">
+                      <Tooltip content={formatDateTime(run.createdAt)}>
+                        <span>{timeAgo(run.createdAt)}</span>
+                      </Tooltip>
+                    </td>
+                    <td className="pr-3 text-right text-muted-foreground">
+                      <ChevronRight className="inline size-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
           {shown && shown.runs.length === 0 && (
@@ -366,8 +514,14 @@ function Runs() {
               <div className="max-w-sm text-xs text-muted-foreground">
                 {filtered
                   ? 'Try a different status, trigger or search.'
-                  : 'Each investigation appears here with who or what started it, its root cause and any pull request it opened.'}
+                  : 'Each investigation appears here with its trace ID, who or what started it, its root cause and any pull request it opened.'}
               </div>
+              {!filtered && (
+                <Button variant="outline" size="sm" className="mt-2" onClick={loadSamples} disabled={seeding}>
+                  {seeding ? <Loader2 className="animate-spin" /> : <Sparkles />}
+                  {seeding ? 'Loading…' : 'Load sample runs'}
+                </Button>
+              )}
             </div>
           )}
           {!shown && <div className="px-4 py-12 text-center text-xs text-muted-foreground">Loading runs…</div>}
@@ -388,7 +542,7 @@ function AgentsInner() {
   const { config: ai } = useConfigValue('ai');
   const { data: sources } = useResource<SourcesResponse>('/api/ai/sources');
   const appCount = sources?.applications.length ?? 0;
-  const triggers = AGENT_TRIGGERS.filter((t) => agent.triggers[t.id]).map((t) => TRIGGER_LABEL[t.id]?.toLowerCase() ?? t.label);
+  const activeTriggers = AGENT_TRIGGERS.filter((t) => agent.triggers[t.id]);
 
   const toggle = (enabled: boolean) =>
     sendJson<{ config: AgentConfig }>('/api/config/agent', 'PUT', { config: { ...agent, enabled } })
@@ -400,54 +554,81 @@ function AgentsInner() {
 
   return (
     <>
-      <PageHeader title="Agents" description="AI agents that investigate and act on your telemetry">
-        <div className="hidden items-center gap-4 sm:flex">
-          <Ready ok={!!ai.model} label={ai.model ? PROVIDER_LABEL[ai.provider] : 'Connect a model'} href="/ai/models" />
-          <Ready
+      <PageHeader title="Agents" description="Autonomous agents that investigate production failures and propose fixes">
+        <div className="hidden items-center gap-2 sm:flex">
+          <ReadyPill ok={!!ai.model} label={ai.model ? PROVIDER_LABEL[ai.provider] : 'Connect a model'} href="/ai/models" />
+          <ReadyPill
             ok={appCount > 0}
-            label={appCount ? `Sources for ${appCount} ${appCount === 1 ? 'app' : 'apps'}` : 'Add sources'}
+            label={appCount ? `Sources · ${appCount} ${appCount === 1 ? 'app' : 'apps'}` : 'Add sources'}
             href="/ai/sources"
           />
         </div>
+        <ExportPdfButton report="ai/agents" />
       </PageHeader>
+
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-[76rem] space-y-6 px-6 py-8">
-          <div className="grid gap-3 md:grid-cols-[minmax(0,2fr)_repeat(3,minmax(0,1fr))]">
-            <Card className="flex flex-col gap-3 p-4">
-              <div className="flex items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-violet-500/10 text-violet-600 dark:text-violet-400">
-                  <Workflow className="size-[18px]" />
+          <div className="grid gap-3 lg:grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)]">
+            <Card className="relative flex flex-col justify-between gap-4 overflow-hidden p-5">
+              <div className="flex items-start gap-3.5">
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-violet-500/15 to-viz/15 text-violet-600 ring-1 ring-violet-500/20 dark:text-violet-300">
+                  <Workflow className="size-5" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Link href="/ai/agents/rca" className="text-sm font-semibold hover:underline">
-                      RCA agent
+                      Root cause analysis (RCA)
                     </Link>
-                    <span className="rounded bg-muted px-1.5 py-px text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                      Preview
-                    </span>
+                    <Badge tone={agent.enabled ? 'success' : 'neutral'}>
+                      <span className={cn('size-1.5 rounded-full', agent.enabled ? 'bg-success' : 'bg-muted-foreground/50')} />
+                      {agent.enabled ? 'Active' : 'Paused'}
+                    </Badge>
+                    <Badge tone="outline">Preview</Badge>
                   </div>
-                  <p className="mt-0.5 text-xs text-muted-foreground">Finds the root cause and the exact line, then proposes a fix.</p>
+                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                    Correlates failing call trees with recent commits, pinpoints the offending line, verifies a fix against tests and opens
+                    a draft pull request.
+                  </p>
                 </div>
                 <Switch checked={agent.enabled} onCheckedChange={toggle} aria-label="Turn on the RCA agent" />
               </div>
-              <div className="mt-auto flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                <span className="truncate">{triggers.length ? `Runs on ${triggers.join(', ')}` : 'No triggers selected'}</span>
-                <Link href="/ai/agents/rca" className="inline-flex shrink-0 items-center gap-1 font-medium text-foreground hover:underline">
-                  Configure <ArrowRight className="size-3" />
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-0.5 text-[11px] text-muted-foreground">Triggers:</span>
+                  {activeTriggers.length > 0 ? (
+                    activeTriggers.map((t) => (
+                      <span key={t.id} className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-foreground/85">
+                        {TRIGGER_LABEL[t.id] ?? t.label}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="text-[11px] text-muted-foreground">None selected</span>
+                  )}
+                  <span className="rounded-md border px-2 py-0.5 text-[11px] text-muted-foreground">{AUTONOMY_LABEL[agent.autonomy]}</span>
+                </div>
+                <Link href="/ai/agents/rca" className="inline-flex shrink-0 items-center gap-1 font-medium text-brand hover:underline">
+                  Configure <ArrowRight className="size-3.5" />
                 </Link>
               </div>
             </Card>
-            {PLANNED.map((p) => (
-              <div key={p.name} className="flex flex-col gap-2 rounded-xl border border-dashed p-4">
-                <div className="flex items-center justify-between">
-                  <p.icon className="size-4 text-muted-foreground" />
-                  <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Planned</span>
+
+            <div className="grid gap-2.5 sm:grid-cols-3 lg:grid-cols-1">
+              {PLANNED.map((p) => (
+                <div key={p.name} className="flex items-start gap-3 rounded-xl border border-dashed bg-muted/15 px-3.5 py-2.5">
+                  <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                    <p.icon className="size-3.5" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="truncate text-xs font-semibold text-foreground/85">{p.name}</span>
+                      <span className="shrink-0 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Planned</span>
+                    </div>
+                    <p className="mt-0.5 line-clamp-1 text-[11px] text-muted-foreground">{p.description}</p>
+                  </div>
                 </div>
-                <div className="text-sm font-medium">{p.name}</div>
-                <div className="text-xs text-muted-foreground">{p.description}</div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
 
           <Runs />

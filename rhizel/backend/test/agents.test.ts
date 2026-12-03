@@ -1,7 +1,15 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { createEmbedded, setDbForTesting, type Db } from '../src/db/client';
 import { MIGRATIONS, migrate } from '../src/db/migrations';
-import { addRunStep, createRun, getRun, listRuns, updateRun, validateRun } from '../src/repositories/agent-run-repository';
+import {
+  AGENT_RUNS_CHANNEL,
+  addRunStep,
+  createRun,
+  getRun,
+  listRuns,
+  updateRun,
+  validateRun,
+} from '../src/repositories/agent-run-repository';
 import {
   deleteApplicationSources,
   getApplicationSources,
@@ -11,6 +19,7 @@ import {
   validateApplicationSources,
 } from '../src/repositories/source-repository';
 import { createUser } from '../src/repositories/account-repository';
+import { seedAiSampleData } from '../src/services/ai-sample-data';
 
 let db: Db;
 
@@ -102,6 +111,24 @@ describe('agent runs', () => {
     expect(byDuration.runs[1].durationMs).toBe(100);
     // unknown sorts and page sizes fall back to safe defaults
     expect((await listRuns({ sort: 'drop table', pageSize: 7 })).pageSize).toBe(25);
+  });
+
+  it('announces new runs, status changes and steps for the live table', async () => {
+    const events: Record<string, unknown>[] = [];
+    const unsub = await db.listen(AGENT_RUNS_CHANNEL, (p) => events.push(JSON.parse(p)));
+    try {
+      const run = await rca();
+      await updateRun(run.id, { status: 'running' });
+      await addRunStep(run.id, { tool: 'get_trace', input: {} });
+      await new Promise((r) => setTimeout(r, 50));
+      expect(events).toEqual([
+        { id: run.id, status: 'queued' },
+        { id: run.id, status: 'running' },
+        { id: run.id, step: 'get_trace' },
+      ]);
+    } finally {
+      unsub();
+    }
   });
 
   it('stores steps in order and counts tool calls', async () => {
@@ -241,5 +268,38 @@ describe('migration 7', () => {
       setDbForTesting(db);
       await fresh.close();
     }
+  });
+});
+
+describe('AI sample data seeding', () => {
+  it('populates sources, runs and steps idempotently without overwriting configured apps', async () => {
+    await saveApplicationSources({
+      application: 'orders-api',
+      projects: [
+        {
+          id: 'custom-p',
+          name: 'custom-orders',
+          type: 'backend',
+          sources: [
+            { id: 'custom-s', kind: 'repository', repo: 'my-org/custom-orders', branch: 'develop', paths: [], allowPullRequests: false },
+          ],
+        },
+      ],
+    });
+
+    const first = await seedAiSampleData(db);
+    expect(first.applicationsAdded).toBeGreaterThanOrEqual(4);
+    expect(first.runsAdded).toBe(8);
+
+    const custom = await getApplicationSources('orders-api');
+    expect(custom?.projects[0]?.name).toBe('custom-orders');
+
+    const detail = await getRun('demo-rca-run-1');
+    expect(detail?.status).toBe('succeeded');
+    expect(detail?.steps.length).toBeGreaterThanOrEqual(5);
+
+    const second = await seedAiSampleData(db);
+    expect(second).toEqual({ applicationsAdded: 0, runsAdded: 0 });
+    expect((await listRuns({ pageSize: 50 })).total).toBe(8);
   });
 });
