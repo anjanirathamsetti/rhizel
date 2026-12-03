@@ -128,17 +128,24 @@ export function quoteIdent(name: string): string {
 
 /* --------------------------------- singleton --------------------------------- */
 
-const g = globalThis as unknown as { __rhizelDb?: Promise<Db> };
+const g = globalThis as unknown as {
+  __rhizelDb?: Promise<Db>;
+  __rhizelMigratedVersion?: number;
+  __rhizelMigrating?: Promise<void>;
+  __rhizelTestDb?: boolean;
+};
 
 /**
  * The process-wide database, connected and migrated on first use. Kept on `globalThis` so dev
- * hot-reloads reuse it (two embedded instances must never open the same folder).
+ * hot-reloads reuse it (two embedded instances must never open the same folder), while still
+ * applying any new migrations added while the dev server was running.
  */
-export function getDb(): Promise<Db> {
+export async function getDb(): Promise<Db> {
   g.__rhizelDb ??= (async () => {
     const db = env.database.url ? await createPostgres(env.database.url) : await createEmbedded(path.join(env.dataDir, 'pg'));
-    const { migrate } = await import('./migrations');
+    const { MIGRATIONS, migrate } = await import('./migrations');
     await migrate(db);
+    g.__rhizelMigratedVersion = MIGRATIONS.at(-1)?.id ?? 0;
     console.log(`[rhizel] database ready (${db.kind}: ${db.location})`);
     const { startMaintenance } = await import('../services/maintenance');
     startMaintenance(db);
@@ -147,10 +154,33 @@ export function getDb(): Promise<Db> {
     g.__rhizelDb = undefined; // allow a retry on the next request
     throw e;
   });
-  return g.__rhizelDb;
+
+  const db = await g.__rhizelDb;
+  if (!g.__rhizelTestDb) {
+    const { MIGRATIONS, migrate } = await import('./migrations');
+    const latest = MIGRATIONS.at(-1)?.id ?? 0;
+    if (g.__rhizelMigratedVersion !== latest) {
+      g.__rhizelMigrating ??= migrate(db)
+        .then(() => {
+          g.__rhizelMigratedVersion = latest;
+        })
+        .finally(() => {
+          g.__rhizelMigrating = undefined;
+        });
+      await g.__rhizelMigrating;
+    }
+    if (process.env.NODE_ENV === 'development' && !process.env.VITEST) {
+      const { seedAiDemoOnce } = await import('../services/ai-sample-data');
+      await seedAiDemoOnce(db);
+    }
+  }
+  return db;
 }
 
 /** Test hook: use an explicit database (e.g. in-memory PGlite). */
 export function setDbForTesting(db: Db | undefined): void {
   g.__rhizelDb = db ? Promise.resolve(db) : undefined;
+  g.__rhizelTestDb = db !== undefined;
+  g.__rhizelMigratedVersion = undefined;
+  g.__rhizelMigrating = undefined;
 }

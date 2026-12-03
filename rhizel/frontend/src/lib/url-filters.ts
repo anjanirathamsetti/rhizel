@@ -138,10 +138,11 @@ export function useFilters() {
 }
 
 /**
- * Re-run `fn` when new traces arrive (SSE, throttled) and, for relative ranges,
- * on an interval so the window keeps sliding.
+ * Re-run `fn` when the server announces changes on `streamUrl` (SSE, throttled to one run per 3s) and on
+ * an interval as a fallback, so relative time windows keep sliding and missed events still show up.
+ * Defaults to the traces stream; the agent runs table passes its own.
  */
-export function useLiveRefresh(fn: () => void, enabled: boolean, intervalMs = 10_000) {
+export function useLiveRefresh(fn: () => void, enabled: boolean, intervalMs = 10_000, streamUrl = '/api/stream') {
   const fnRef = useRef(fn);
   useLayoutEffect(() => {
     fnRef.current = fn;
@@ -159,7 +160,7 @@ export function useLiveRefresh(fn: () => void, enabled: boolean, intervalMs = 10
       last = Date.now();
       fnRef.current();
     };
-    const es = new EventSource('/api/stream');
+    const es = new EventSource(streamUrl);
     es.onmessage = run;
     const iv = setInterval(run, intervalMs);
     return () => {
@@ -167,5 +168,5 @@ export function useLiveRefresh(fn: () => void, enabled: boolean, intervalMs = 10
       clearInterval(iv);
       clearTimeout(timer);
     };
-  }, [enabled, intervalMs]);
+  }, [enabled, intervalMs, streamUrl]);
 }

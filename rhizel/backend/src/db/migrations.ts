@@ -334,6 +334,14 @@ export const MIGRATIONS: { id: number; name: string; sql: string }[] = [
       delete from app_config where key in ('sources', 'repos');
     `,
   },
+  {
+    id: 8,
+    name: 'trace id on agent runs',
+    sql: /* sql */ `
+      alter table agent_runs add column if not exists trace_id text;
+      create index if not exists agent_runs_trace_idx on agent_runs (trace_id) where trace_id is not null;
+    `,
+  },
 ];
 
 const LOCK_ID = 7_041_912; // arbitrary, stable

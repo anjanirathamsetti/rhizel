@@ -42,6 +42,8 @@
     "docker:build": "docker build -f deploy/docker/Dockerfile -t rhizel:local .",
     "clean": "rm -rf packages/*/dist sdks/*/dist rhizel/frontend/.next rhizel/frontend/.next.nosync rhizel/frontend/dist",
     "seed": "node scripts/generate-traffic.mjs --seed",
+    "seed:ai": "node scripts/seed-ai.mjs",
+    "seed:demo": "node scripts/seed-demo.mjs",
     "docker:up": "docker compose -f deploy/docker-compose.yml up --build",
     "test:backend": "npm run test -w @rhizel/backend",
     "test:sdk": "npm run test -w @rhizel/node-tracer",

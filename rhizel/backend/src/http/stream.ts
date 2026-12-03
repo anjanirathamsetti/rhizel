@@ -3,10 +3,10 @@ import { TRACES_CHANNEL } from '../repositories/trace-repository';
 import { withAuth } from '../auth/guard';
 
 /**
- * Server-sent events: tells the UI when new traces arrive. Backed by PostgreSQL LISTEN/NOTIFY, so it
- * works across server replicas (ingest on one, UI connected to another).
+ * A server-sent events response that forwards every NOTIFY on `channel` until the client goes away.
+ * Backed by PostgreSQL LISTEN/NOTIFY, so it works across server replicas (writes on one, UI on another).
  */
-export const GET = withAuth('viewer', async (req: Request) => {
+export async function notifyStream(req: Request, channel: string): Promise<Response> {
   const db = await getDb();
   const encoder = new TextEncoder();
   let cleanup = () => {};
@@ -20,7 +20,7 @@ export const GET = withAuth('viewer', async (req: Request) => {
         }
       };
       send(': connected\n\n');
-      const unsub = await db.listen(TRACES_CHANNEL, (payload) => send(`data: ${payload}\n\n`));
+      const unsub = await db.listen(channel, (payload) => send(`data: ${payload}\n\n`));
       const ping = setInterval(() => send(': ping\n\n'), 15000);
       cleanup = () => {
         unsub();
@@ -40,4 +40,7 @@ export const GET = withAuth('viewer', async (req: Request) => {
   return new Response(stream, {
     headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive' },
   });
-});
+}
+
+/** Tells the UI when new traces arrive. */
+export const GET = withAuth('viewer', (req: Request) => notifyStream(req, TRACES_CHANNEL));

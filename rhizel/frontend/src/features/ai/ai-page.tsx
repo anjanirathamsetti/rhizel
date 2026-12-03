@@ -1,6 +1,6 @@
 'use client';
-import { Suspense } from 'react';
-import { Construction, KeyRound, PlugZap } from 'lucide-react';
+import { Suspense, useState } from 'react';
+import { Construction, KeyRound, Loader2, PlugZap } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
 import { SaveBar } from '@/components/layout/save-bar';
 import { Section, SettingsPage } from '@/components/layout/settings-ui';
@@ -11,10 +11,12 @@ import { Select } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/components/ui/toast';
 import { useConfigDraft } from '@/lib/use-config';
+import { sendJson } from '@/lib/use-resource';
 import { AI_FEATURES } from '@rhizel/shared/config-defaults';
 import { cn } from '@/lib/utils';
-import type { AiProvider } from '@rhizel/shared/api-types';
+import type { AiProvider, ModelTestRequest, ModelTestResult } from '@rhizel/shared/api-types';
 import { ProviderLogo } from '@/features/ai/components/provider-logo';
+import { ConnectionTestPanel } from '@/features/ai/components/connection-test';
 
 interface ProviderMeta {
   id: AiProvider;
@@ -132,13 +134,36 @@ function AiInner() {
   const creds = (extras.credentials ?? {}) as Partial<Record<AiProvider, boolean>>;
   const provider = PROVIDERS.find((p) => p.id === cfg.provider) ?? PROVIDERS[0];
   const credentialsFound = creds[provider.id] === true;
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<ModelTestResult | null>(null);
 
-  const choose = (id: AiProvider) =>
+  // tests what's on screen, saved or not
+  const test = () => {
+    setTesting(true);
+    const config: ModelTestRequest['config'] = {
+      provider: cfg.provider,
+      model: cfg.model,
+      baseUrl: cfg.baseUrl,
+      region: cfg.region,
+      projectId: cfg.projectId,
+    };
+    sendJson<ModelTestResult>('/api/ai/models/test', 'POST', { config })
+      .then((r) => setResult(r))
+      .catch((e: Error) => {
+        setResult(null);
+        toast(e.message, 'error');
+      })
+      .finally(() => setTesting(false));
+  };
+
+  const choose = (id: AiProvider) => {
+    if (id !== cfg.provider) setResult(null);
     update((c) =>
       id === c.provider
         ? {}
         : { provider: id, model: '', baseUrl: '', projectId: '', region: id === 'bedrock' ? 'us-east-1' : id === 'vertex' ? 'global' : '' },
     );
+  };
 
   return (
     <>
@@ -164,8 +189,9 @@ function AiInner() {
                     {credentialsFound ? 'Credentials found on the server' : 'No credentials on the server yet'}
                   </span>
                 </span>
-                <Button variant="outline" size="sm" onClick={() => toast('Connection tests arrive with the AI backend')}>
-                  <PlugZap /> Test connection
+                <Button variant="outline" size="sm" onClick={test} disabled={testing || !cfg.model}>
+                  {testing ? <Loader2 className="animate-spin" /> : <PlugZap />}
+                  {testing ? 'Testing…' : 'Test connection'}
                 </Button>
               </>
             }
@@ -231,6 +257,7 @@ function AiInner() {
               </LabeledInput>
             </div>
             {!credentialsFound && <p className="text-xs leading-relaxed text-muted-foreground">{provider.credentials}</p>}
+            {result && result.provider === cfg.provider && <ConnectionTestPanel result={result} onDismiss={() => setResult(null)} />}
           </Section>
 
           <Section title="Features" description="Which AI actions appear in the app. Each one uses the connection above.">

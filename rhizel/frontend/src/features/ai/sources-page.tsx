@@ -12,9 +12,11 @@ import {
   GitPullRequest,
   Globe,
   Library,
+  Loader2,
   type LucideIcon,
   Package,
   Pencil,
+  PlugZap,
   Plus,
   Search,
   Server,
@@ -22,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import { PageHeader } from '@/components/layout/page-header';
+import { ExportPdfButton } from '@/components/print/export-pdf-button';
 import { SettingsPage } from '@/components/layout/settings-ui';
 import { useFacets } from '@/components/layout/filter-bar';
 import { Badge } from '@/components/ui/badge';
@@ -34,6 +37,7 @@ import { toast } from '@/components/ui/toast';
 import { Tooltip } from '@/components/ui/tooltip';
 import { sendJson, useResource } from '@/lib/use-resource';
 import { cn } from '@/lib/utils';
+import { GithubTestPanel, useGithubTest } from '@/features/ai/components/github-test';
 import type { AppProject, AppSource, AppSourceKind, ApplicationSources, ProjectType, SourcesResponse } from '@rhizel/shared/api-types';
 
 const URL = '/api/ai/sources';
@@ -659,6 +663,7 @@ export default function SourcesPage() {
   const [editing, setEditing] = useState<ApplicationSources | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const githubConnected = !!data?.githubConnected;
+  const githubTest = useGithubTest();
   const applications = useMemo(() => data?.applications ?? [], [data]);
 
   const byApp = useMemo(() => new Map(applications.map((a) => [a.application, a])), [applications]);
@@ -713,9 +718,17 @@ export default function SourcesPage() {
             </Badge>
           </span>
         </Tooltip>
+        {data?.canEdit && githubConnected && (
+          <Button variant="outline" size="sm" onClick={githubTest.run} disabled={githubTest.testing}>
+            {githubTest.testing ? <Loader2 className="animate-spin" /> : <PlugZap />}
+            {githubTest.testing ? 'Testing…' : 'Test access'}
+          </Button>
+        )}
+        <ExportPdfButton report="ai/sources" params={{ q: query.trim() || undefined }} disabled={applications.length === 0} />
       </PageHeader>
       <div className="flex-1 overflow-y-auto">
         <SettingsPage className="max-w-[72rem]">
+          {githubTest.result && <GithubTestPanel result={githubTest.result} onDismiss={githubTest.clear} />}
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-full max-w-xs">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />

@@ -71,7 +71,34 @@ export const env = {
   ai: {
     /** API key for the AI provider chosen in the UI. Kept server-side only; the UI only learns whether it is set. */
     apiKey: str('RHIZEL_AI_API_KEY'),
-    /** Whether the standard cloud credential sources are present (values are never read or exposed). */
+    /**
+     * Standard AWS credential sources, used server-side to sign Bedrock requests (connection test).
+     * Values are never sent to the browser.
+     */
+    aws: {
+      accessKeyId: str('AWS_ACCESS_KEY_ID'),
+      secretAccessKey: str('AWS_SECRET_ACCESS_KEY'),
+      sessionToken: str('AWS_SESSION_TOKEN'),
+      profile: str('AWS_PROFILE') ?? str('AWS_DEFAULT_PROFILE'),
+      sharedCredentialsFile: str('AWS_SHARED_CREDENTIALS_FILE') ?? path.join(os.homedir(), '.aws', 'credentials'),
+      containerCredentialsRelativeUri: str('AWS_CONTAINER_CREDENTIALS_RELATIVE_URI'),
+      containerCredentialsFullUri: str('AWS_CONTAINER_CREDENTIALS_FULL_URI'),
+      containerAuthorizationToken: str('AWS_CONTAINER_AUTHORIZATION_TOKEN'),
+      webIdentityTokenFile: str('AWS_WEB_IDENTITY_TOKEN_FILE'),
+      roleArn: str('AWS_ROLE_ARN'),
+      roleSessionName: str('AWS_ROLE_SESSION_NAME') ?? 'rhizel',
+    },
+    /** Google Application Default Credentials, used server-side to call Vertex AI (connection test). */
+    gcp: {
+      credentialsFile: str('GOOGLE_APPLICATION_CREDENTIALS'),
+      /** gcloud's `application-default login` file, the ADC fallback */
+      defaultCredentialsFile: path.join(
+        str('CLOUDSDK_CONFIG') ?? path.join(os.homedir(), '.config', 'gcloud'),
+        'application_default_credentials.json',
+      ),
+      project: str('GOOGLE_CLOUD_PROJECT') ?? str('GCLOUD_PROJECT'),
+    },
+    /** Whether the standard cloud credential sources are present (shown in the UI as yes / no only). */
     awsCredentials: !!(
       str('AWS_ACCESS_KEY_ID') ||
       str('AWS_PROFILE') ||

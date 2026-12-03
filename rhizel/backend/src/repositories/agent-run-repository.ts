@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type {
   AgentId,
   AgentRun,
+  AgentRunDetail,
   AgentRunOutcome,
   AgentRunPage,
   AgentRunSort,
@@ -20,8 +21,19 @@ export const RUN_STATUSES: AgentRunStatus[] = ['queued', 'running', 'succeeded',
 export const RUN_TRIGGERS: AgentTrigger[] = ['new-error-group', 'regression', 'slo-breach', 'incident', 'manual'];
 export const RUN_SUBJECTS: AgentRunSubject[] = ['error-group', 'trace', 'incident', 'slo'];
 export const RUN_OUTCOMES: AgentRunOutcome[] = ['root-cause', 'fix-suggested', 'pr-opened', 'no-cause'];
-export const RUN_SORTS: AgentRunSort[] = ['created', 'duration', 'status', 'application', 'toolCalls'];
-export const PAGE_SIZES = [25, 50, 100];
+export const RUN_SORTS: AgentRunSort[] = ['created', 'duration', 'status', 'application', 'confidence', 'toolCalls'];
+export const PAGE_SIZES = [25, 50, 100, 500];
+
+/** NOTIFY channel for run changes; the runs stream forwards it to the browser (works across replicas). */
+export const AGENT_RUNS_CHANNEL = 'rhizel_agent_runs';
+
+/** Tells listeners that runs changed. The payload only names what changed; clients re-read the page they show. */
+export async function notifyRunsChanged(
+  db: { query: (sql: string, params?: unknown[]) => Promise<unknown> },
+  change: Record<string, unknown>,
+) {
+  await db.query('select pg_notify($1, $2)', [AGENT_RUNS_CHANNEL, JSON.stringify(change)]);
+}
 
 interface RunRow {
   id: string;
@@ -30,6 +42,7 @@ interface RunRow {
   triggered_by_id: string | null;
   triggered_by_name: string | null;
   application: string | null;
+  trace_id: string | null;
   subject_type: AgentRunSubject;
   subject_id: string;
   subject_label: string;
@@ -56,6 +69,7 @@ const toRun = (r: RunRow): AgentRun => {
     trigger: r.trigger,
     triggeredBy: r.triggered_by_name ? { id: r.triggered_by_id ?? undefined, name: r.triggered_by_name } : undefined,
     application: r.application ?? undefined,
+    traceId: r.trace_id ?? (r.subject_type === 'trace' ? r.subject_id : undefined),
     subjectType: r.subject_type,
     subjectId: r.subject_id,
     subjectLabel: r.subject_label,
@@ -79,6 +93,7 @@ export interface NewRun {
   /** required when trigger is 'manual' */
   triggeredBy?: { id?: string; name: string };
   application?: string;
+  traceId?: string;
   subjectType: AgentRunSubject;
   subjectId: string;
   subjectLabel: string;
@@ -93,14 +108,16 @@ export function validateRun(r: Partial<NewRun>): string | undefined {
   if (typeof r.subjectId !== 'string' || !r.subjectId.trim() || r.subjectId.length > 200) return 'subjectId is required';
   if (typeof r.subjectLabel !== 'string' || !r.subjectLabel.trim() || r.subjectLabel.length > 300) return 'subjectLabel is required';
   if (r.application !== undefined && (typeof r.application !== 'string' || r.application.length > 200)) return 'invalid application';
+  if (r.traceId !== undefined && (typeof r.traceId !== 'string' || r.traceId.length > 200)) return 'invalid traceId';
   return undefined;
 }
 
 export async function createRun(r: NewRun): Promise<AgentRun> {
   const db = await getDb();
+  const traceId = r.traceId?.trim() || (r.subjectType === 'trace' ? r.subjectId.trim() : null);
   const [row] = await db.query<RunRow>(
-    `insert into agent_runs (id, agent, trigger, triggered_by_id, triggered_by_name, application, subject_type, subject_id, subject_label)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning *`,
+    `insert into agent_runs (id, agent, trigger, triggered_by_id, triggered_by_name, application, trace_id, subject_type, subject_id, subject_label)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) returning *`,
     [
       randomUUID(),
       r.agent,
@@ -108,11 +125,13 @@ export async function createRun(r: NewRun): Promise<AgentRun> {
       r.trigger === 'manual' ? (r.triggeredBy?.id ?? null) : null,
       r.trigger === 'manual' ? r.triggeredBy!.name : null,
       r.application?.trim() || null,
+      traceId,
       r.subjectType,
       r.subjectId.trim(),
       r.subjectLabel.trim(),
     ],
   );
+  await notifyRunsChanged(db, { id: row.id, status: row.status });
   return toRun(row);
 }
 
@@ -136,6 +155,7 @@ const SORT_SQL: Record<AgentRunSort, string> = {
   duration: 'extract(epoch from (finished_at - started_at))',
   status: `array_position(array['running','queued','failed','cancelled','succeeded']::text[], status)`,
   application: 'application',
+  confidence: 'confidence',
   toolCalls: 'tool_calls',
 };
 
@@ -156,7 +176,9 @@ export async function listRuns(q: RunQuery = {}): Promise<AgentRunPage> {
   if (q.q?.trim()) {
     params.push(`%${q.q.trim().replace(/[\\%_]/g, (c) => `\\${c}`)}%`);
     const i = `$${params.length}`;
-    where.push(`(subject_label ilike ${i} or application ilike ${i} or triggered_by_name ilike ${i})`);
+    where.push(
+      `(trace_id ilike ${i} or subject_id ilike ${i} or subject_label ilike ${i} or application ilike ${i} or triggered_by_name ilike ${i})`,
+    );
   }
   const whereSql = where.length ? `where ${where.join(' and ')}` : '';
   const sort = RUN_SORTS.includes(q.sort as AgentRunSort) ? (q.sort as AgentRunSort) : 'created';
@@ -164,7 +186,7 @@ export async function listRuns(q: RunQuery = {}): Promise<AgentRunPage> {
   const pageSize = PAGE_SIZES.includes(Number(q.pageSize)) ? Number(q.pageSize) : 25;
   const page = Math.max(1, Math.floor(Number(q.page) || 1));
 
-  const [rows, [count], apps, people] = await Promise.all([
+  const [rows, [count], apps, people, [stats]] = await Promise.all([
     db.query<RunRow>(
       `select * from agent_runs ${whereSql}
        order by ${SORT_SQL[sort]} ${dir} nulls last, created_at desc, id desc
@@ -176,6 +198,14 @@ export async function listRuns(q: RunQuery = {}): Promise<AgentRunPage> {
     db.query<{ v: string }>(
       `select distinct triggered_by_name as v from agent_runs where triggered_by_name is not null order by 1 limit 500`,
     ),
+    db.query<{ all_n: string; active_n: string; ok_n: string; pr_n: string; fail_n: string }>(
+      `select count(*) as all_n,
+              count(*) filter (where status in ('queued', 'running')) as active_n,
+              count(*) filter (where status = 'succeeded') as ok_n,
+              count(*) filter (where outcome = 'pr-opened') as pr_n,
+              count(*) filter (where status = 'failed') as fail_n
+       from agent_runs`,
+    ),
   ]);
   return {
     runs: rows.map(toRun),
@@ -183,10 +213,17 @@ export async function listRuns(q: RunQuery = {}): Promise<AgentRunPage> {
     page,
     pageSize,
     facets: { applications: apps.map((r) => r.v), triggeredBy: people.map((r) => r.v) },
+    stats: {
+      all: Number(stats.all_n),
+      active: Number(stats.active_n),
+      succeeded: Number(stats.ok_n),
+      prsOpened: Number(stats.pr_n),
+      failed: Number(stats.fail_n),
+    },
   };
 }
 
-export async function getRun(id: string): Promise<(AgentRun & { steps: AgentRunStep[] }) | undefined> {
+export async function getRun(id: string): Promise<AgentRunDetail | undefined> {
   const db = await getDb();
   const [row] = await db.query<RunRow>('select * from agent_runs where id = $1', [id]);
   if (!row) return undefined;
@@ -212,12 +249,13 @@ export async function getRun(id: string): Promise<(AgentRun & { steps: AgentRunS
 }
 
 export type RunUpdate = Partial<
-  Pick<AgentRun, 'status' | 'outcome' | 'summary' | 'confidence' | 'prUrl' | 'toolCalls' | 'error' | 'startedAt' | 'finishedAt'>
+  Pick<AgentRun, 'traceId' | 'status' | 'outcome' | 'summary' | 'confidence' | 'prUrl' | 'toolCalls' | 'error' | 'startedAt' | 'finishedAt'>
 >;
 
 /** Progress reported by the agent while it works. */
 export async function updateRun(id: string, u: RunUpdate): Promise<AgentRun | undefined> {
   const cols: Record<keyof RunUpdate, string> = {
+    traceId: 'trace_id',
     status: 'status',
     outcome: 'outcome',
     summary: 'summary',
@@ -239,6 +277,7 @@ export async function updateRun(id: string, u: RunUpdate): Promise<AgentRun | un
   if (!sets.length) return (await getRun(id)) ?? undefined;
   const db = await getDb();
   const [row] = await db.query<RunRow>(`update agent_runs set ${sets.join(', ')} where id = $1 returning *`, params);
+  if (row) await notifyRunsChanged(db, { id: row.id, status: row.status });
   return row ? toRun(row) : undefined;
 }
 
@@ -250,4 +289,5 @@ export async function addRunStep(runId: string, step: Omit<AgentRunStep, 'seq' |
     [runId, step.tool, JSON.stringify(step.input ?? {}), step.output ?? null, step.durationMs ?? null],
   );
   await db.query('update agent_runs set tool_calls = tool_calls + 1 where id = $1', [runId]);
+  await notifyRunsChanged(db, { id: runId, step: step.tool });
 }
