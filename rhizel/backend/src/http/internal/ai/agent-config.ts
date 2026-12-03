@@ -10,6 +10,7 @@ export const GET = withServiceToken(async () => {
       tools: agent.tools,
       autonomy: agent.autonomy,
       requireApproval: agent.requireApproval,
+      pullRequests: agent.pullRequests,
       limits: agent.limits,
     },
   });

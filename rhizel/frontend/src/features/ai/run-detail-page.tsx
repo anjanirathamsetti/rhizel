@@ -31,6 +31,7 @@ import { Input } from '@/components/ui/input';
 import { Tooltip } from '@/components/ui/tooltip';
 import { AiMark } from '@/features/ai/components/ai-primitives';
 import { FormattedFindings } from '@/features/ai/components/formatted-findings';
+import { RunApproval } from '@/features/ai/components/run-approval';
 import { RunFeedback } from '@/features/ai/components/run-feedback';
 import {
   ConfidenceBar,
@@ -235,7 +236,15 @@ function UsageStats({ usage }: { usage: AgentRunUsage }) {
 }
 
 /** Findings footer row inside the Summary card, styled like Trace Summary's AI explanation row. */
-function FindingsBody({ run, onFeedback }: { run: AgentRunDetail; onFeedback: (f: AgentRunFeedback) => void }) {
+function FindingsBody({
+  run,
+  onFeedback,
+  onRunChange,
+}: {
+  run: AgentRunDetail;
+  onFeedback: (f: AgentRunFeedback) => void;
+  onRunChange: (updated: AgentRunDetail) => void;
+}) {
   if (run.status === 'failed') {
     return (
       <div className="border-t bg-destructive/[0.04] px-5 py-4">
@@ -252,6 +261,29 @@ function FindingsBody({ run, onFeedback }: { run: AgentRunDetail; onFeedback: (f
     );
   }
 
+  if (run.status === 'awaiting_approval') {
+    return (
+      <div className="border-t bg-gradient-to-r from-amber-500/[0.04] to-transparent">
+        <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-4">
+          <div className="flex items-center gap-2.5">
+            <AiMark className="size-7 rounded-lg" />
+            <h3 className="text-sm font-semibold">Proposed fix</h3>
+            <StatusPill status="awaiting_approval" />
+          </div>
+          {run.summary && <CopyButton text={run.summary} />}
+        </div>
+        <div className="px-5 pb-5 pt-2 sm:pl-[60px]">
+          {run.summary ? (
+            <FormattedFindings summary={run.summary} />
+          ) : (
+            <p className="text-xs text-muted-foreground">This investigation is paused until someone approves its proposed change.</p>
+          )}
+        </div>
+        <RunApproval runId={run.id} onChange={onRunChange} />
+      </div>
+    );
+  }
+
   if (run.outcome || run.summary) {
     return (
       <div className="border-t bg-gradient-to-r from-violet-500/[0.035] to-transparent">
@@ -259,7 +291,7 @@ function FindingsBody({ run, onFeedback }: { run: AgentRunDetail; onFeedback: (f
           <div className="flex items-center gap-2.5">
             <AiMark className="size-7 rounded-lg" />
             <h3 className="text-sm font-semibold">Findings</h3>
-            {run.outcome && <OutcomePill outcome={run.outcome} linkPr={false} />}
+            {run.outcome && <OutcomePill outcome={run.outcome} prUrl={run.prUrl} />}
           </div>
           {run.summary && <CopyButton text={run.summary} />}
         </div>
@@ -289,17 +321,6 @@ function FindingsBody({ run, onFeedback }: { run: AgentRunDetail; onFeedback: (f
               ? 'This investigation is running. Tool calls and findings appear here automatically as it progresses.'
               : 'This investigation is queued and will start once an agent worker picks it up.'}
           </span>
-        </div>
-      </div>
-    );
-  }
-
-  if (run.status === 'awaiting_approval') {
-    return (
-      <div className="border-t px-5 py-4">
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <Clock className="size-4 shrink-0 text-amber-500" />
-          <span>This investigation is paused until someone approves its next step.</span>
         </div>
       </div>
     );
@@ -485,7 +506,11 @@ function RunDetailInner({ id }: { id: string }) {
                 )}
               </div>
 
-              <FindingsBody run={run} onFeedback={(feedback) => setCached(url, { run: { ...run, feedback } })} />
+              <FindingsBody
+                run={run}
+                onFeedback={(feedback) => setCached(url, { run: { ...run, feedback } })}
+                onRunChange={(updated) => setCached(url, { run: updated })}
+              />
             </Card>
 
             {/* Tool calls */}

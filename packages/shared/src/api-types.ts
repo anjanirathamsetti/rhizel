@@ -642,3 +642,14 @@ export interface AgentRunFeedback {
   corrections: { by: string; cause: string; at: number }[];
   mine?: { helpful: boolean; correctedCause?: string };
 }
+
+/** POST /api/ai/runs/:id/decision – member or admin approves or declines a paused action. */
+export interface AgentRunDecisionRequest {
+  approve: boolean;
+  reason?: string;
+}
+
+/** Stored in `agent_runs.resume_payload` and handed to the worker when a paused run resumes. */
+export interface AgentRunDecision extends AgentRunDecisionRequest {
+  by: { id: string; name: string };
+}

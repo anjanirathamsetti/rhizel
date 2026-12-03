@@ -3,7 +3,16 @@ from langchain_core.tools import StructuredTool
 
 from rhizel_ai.runtime.budget import BudgetExceeded, RunBudget
 from rhizel_ai.runtime.guard import GuardError, GuardPolicy, RunScope, ToolGuard, scope_search_query, trim_result, validate_sql
-from rhizel_ai.tools.catalog import is_write_tool, search_tools, select, servers, tool_names
+from rhizel_ai.tools.catalog import (
+    classify_write_tools,
+    is_forbidden_write_tool,
+    is_write_tool,
+    search_tools,
+    select,
+    select_write,
+    servers,
+    tool_names,
+)
 
 TABLES = {"orders", "public.customers"}
 
@@ -176,3 +185,161 @@ async def test_a_failing_tool_is_reported_to_the_model_not_raised():
     out = await guard.wrap(tool).ainvoke({"owner": "acme", "repo": "orders", "path": "a"})
     assert out.startswith("Error: RuntimeError: gateway 502")
     assert len(audited) == 1
+
+
+def test_write_allowlist_is_separate_from_read_catalog_and_refuses_destructive_tools():
+    class T:
+        def __init__(self, name):
+            self.name = name
+
+    gateway = [
+        T("github-get_file_contents"),
+        T("github-search_code"),
+        T("github-create_branch"),
+        T("github-create_or_update_file"),
+        T("github-push_files"),
+        T("github-create_pull_request"),
+        T("github-merge_pull_request"),
+        T("github-delete_file"),
+        T("gitlab-create_pull_request"),
+    ]
+    names = tool_names(None)
+    all_enabled = ["read_file", "search_code", "open_pull_request"]
+
+    # read selection never yields write tools, even when open_pull_request is enabled
+    assert sorted(select(gateway, all_enabled, names)) == ["github-get_file_contents", "github-search_code"]
+
+    # write selection only yields mapped PR tools on RHIZEL_MCP_CODE_SERVERS
+    writes = select_write(gateway, all_enabled, names)
+    assert sorted(writes) == [
+        "github-create_branch",
+        "github-create_or_update_file",
+        "github-create_pull_request",
+        "github-push_files",
+    ]
+    branches, files, prs = classify_write_tools(writes)
+    assert branches == frozenset({"github-create_branch"})
+    assert files == frozenset({"github-create_or_update_file", "github-push_files"})
+    assert prs == frozenset({"github-create_pull_request"})
+
+    # misconfigured mapping to merge or delete is still refused
+    bad_names = tool_names("open_pull_request=merge_pull_request|delete_file|create_pull_request")
+    assert sorted(select_write(gateway, ["open_pull_request"], bad_names)) == ["github-create_pull_request"]
+    assert is_forbidden_write_tool("github-merge_pull_request")
+    assert is_forbidden_write_tool("github-delete_file")
+
+
+async def test_pr_guard_enforces_allowed_repo_branches_paths_and_blocks_merge_or_delete():
+    async def ok(**kw):
+        return {"ok": True, "token": "Bearer supersecrettokenvalue"}
+
+    tools = [
+        StructuredTool.from_function(coroutine=ok, name="github-create_branch", description="branch"),
+        StructuredTool.from_function(coroutine=ok, name="github-create_or_update_file", description="commit"),
+        StructuredTool.from_function(coroutine=ok, name="github-create_pull_request", description="pr"),
+        StructuredTool.from_function(coroutine=ok, name="github-merge_pull_request", description="merge"),
+        StructuredTool.from_function(coroutine=ok, name="github-delete_file", description="delete"),
+    ]
+
+    # Pre-approval / read-only guard refuses write tools even if accidentally listed in allowed_tools
+    read_guard = ToolGuard(
+        GuardPolicy(allowed_tools=frozenset({"github-create_pull_request"})),
+        RunScope(repos=frozenset({"acme/orders"}), pr_repos={"acme/orders": "main"}),
+        RunBudget(),
+    )
+    with pytest.raises(GuardError, match="write tool"):
+        read_guard.check("github-create_pull_request", {"owner": "acme", "repo": "orders", "head": "fix", "base": "main"})
+
+    audited = []
+
+    async def record_audit(name, args, out, ms):
+        audited.append((name, args, out))
+
+    pr_guard = ToolGuard(
+        GuardPolicy(
+            allowed_tools=frozenset(t.name for t in tools),
+            branch_create_tools=frozenset({"github-create_branch"}),
+            file_write_tools=frozenset({"github-create_or_update_file"}),
+            pr_open_tools=frozenset({"github-create_pull_request"}),
+        ),
+        RunScope(
+            application="orders-api",
+            repos=frozenset({"acme/orders", "acme/orders-readonly"}),
+            pr_repos={"acme/orders": "main"},
+            allowed_head_branch="rhizel/fix-1234abcd",
+            allowed_write_paths=frozenset({"src/discount.ts"}),
+        ),
+        RunBudget(),
+        audit=record_audit,
+    )
+
+    # merge and delete are always refused (and excluded from wrap_all)
+    assert "github-merge_pull_request" not in {t.name for t in pr_guard.wrap_all(tools)}
+    assert "github-delete_file" not in {t.name for t in pr_guard.wrap_all(tools)}
+    with pytest.raises(GuardError, match="forbidden write"):
+        pr_guard.check("github-merge_pull_request", {"owner": "acme", "repo": "orders", "pull_number": 1})
+    with pytest.raises(GuardError, match="forbidden write"):
+        pr_guard.check("github-delete_file", {"owner": "acme", "repo": "orders", "path": "src/discount.ts", "branch": "rhizel/fix-1234abcd"})
+
+    # repo of another application -> refused
+    with pytest.raises(GuardError, match="not one of this application's sources"):
+        pr_guard.check(
+            "github-create_branch",
+            {"owner": "acme", "repo": "billing", "branch": "rhizel/fix-1234abcd", "from_branch": "main"},
+        )
+
+    # repo of this application without allowPullRequests -> refused
+    with pytest.raises(GuardError, match="pull requests are not allowed"):
+        pr_guard.check(
+            "github-create_branch",
+            {"owner": "acme", "repo": "orders-readonly", "branch": "rhizel/fix-1234abcd", "from_branch": "main"},
+        )
+
+    # branching from non-base branch or overwriting base branch -> refused
+    with pytest.raises(GuardError, match="configured base branch main"):
+        pr_guard.check(
+            "github-create_branch",
+            {"owner": "acme", "repo": "orders", "branch": "rhizel/fix-1234abcd", "from_branch": "develop"},
+        )
+    with pytest.raises(GuardError, match="base branch main"):
+        pr_guard.check("github-create_branch", {"owner": "acme", "repo": "orders", "branch": "main", "from_branch": "main"})
+
+    # pushing directly to base branch, wrong fix branch, unapproved file or force-push -> refused
+    with pytest.raises(GuardError, match="pushing directly to base branch main"):
+        pr_guard.check(
+            "github-create_or_update_file",
+            {"owner": "acme", "repo": "orders", "branch": "main", "path": "src/discount.ts", "content": "x"},
+        )
+    with pytest.raises(GuardError, match="not in the approved fix proposal"):
+        pr_guard.check(
+            "github-create_or_update_file",
+            {"owner": "acme", "repo": "orders", "branch": "rhizel/fix-1234abcd", "path": "src/other.ts", "content": "x"},
+        )
+    with pytest.raises(GuardError, match="force-push"):
+        pr_guard.check(
+            "github-create_or_update_file",
+            {"owner": "acme", "repo": "orders", "branch": "rhizel/fix-1234abcd", "path": "src/discount.ts", "force": True},
+        )
+
+    # PR targeting wrong base or wrong head -> refused
+    with pytest.raises(GuardError, match="base branch must be main"):
+        pr_guard.check(
+            "github-create_pull_request",
+            {"owner": "acme", "repo": "orders", "head": "rhizel/fix-1234abcd", "base": "develop"},
+        )
+    with pytest.raises(GuardError, match="separate fix branch"):
+        pr_guard.check("github-create_pull_request", {"owner": "acme", "repo": "orders", "head": "main", "base": "main"})
+
+    # valid branch + commit + PR calls pass, scrub secrets and record audit steps
+    wrapped = {t.name: t for t in pr_guard.wrap_all(tools)}
+    out = await wrapped["github-create_branch"].ainvoke(
+        {"owner": "acme", "repo": "orders", "branch": "rhizel/fix-1234abcd", "from_branch": "main"}
+    )
+    assert "supersecrettokenvalue" not in out
+    await wrapped["github-create_or_update_file"].ainvoke(
+        {"owner": "acme", "repo": "orders", "branch": "rhizel/fix-1234abcd", "path": "src/discount.ts", "content": "ok"}
+    )
+    await wrapped["github-create_pull_request"].ainvoke(
+        {"owner": "acme", "repo": "orders", "head": "rhizel/fix-1234abcd", "base": "main", "title": "fix"}
+    )
+    assert [a[0] for a in audited] == ["github-create_branch", "github-create_or_update_file", "github-create_pull_request"]

@@ -1,8 +1,10 @@
 import 'server-only';
-import type { AgentRun, AgentRunOutcome } from '@rhizel/shared/api-types';
+import type { AgentRun, AgentRunDecisionRequest, AgentRunOutcome } from '@rhizel/shared/api-types';
 import { getDb } from '../db/client';
 import { env } from '../env';
+import { audit } from './account-repository';
 import { addRunStep, getRun, notifyRunsChanged, RUN_OUTCOMES } from './agent-run-repository';
+import { getApplicationSources } from './source-repository';
 
 /**
  * The queue side of `agent_runs`, used by the Python AI worker through the internal API.
@@ -106,29 +108,73 @@ export interface RunResult {
   graphVersion?: string;
 }
 
+const GITHUB_PR_URL = /^https:\/\/github\.com\/([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\/pull\/([1-9]\d*)$/;
+
+/** Extracts `<owner>/<repo>` from a GitHub pull request URL, or undefined if malformed. */
+export function parseGitHubPrRepo(prUrl: string): string | undefined {
+  if (prUrl.length > 500) return undefined;
+  const m = GITHUB_PR_URL.exec(prUrl);
+  return m ? m[1] : undefined;
+}
+
 export function validateRunResult(r: Partial<RunResult>): string | undefined {
   if (!RUN_OUTCOMES.includes(r.outcome as AgentRunOutcome)) return 'unknown outcome';
   if (r.summary !== undefined && (typeof r.summary !== 'string' || r.summary.length > 20_000)) return 'invalid summary';
   if (r.confidence !== undefined && (typeof r.confidence !== 'number' || !(r.confidence >= 0 && r.confidence <= 1)))
     return 'confidence must be between 0 and 1';
-  if (r.prUrl !== undefined && (typeof r.prUrl !== 'string' || !/^https:\/\/\S{1,500}$/.test(r.prUrl))) return 'prUrl must be an https URL';
+  if (r.prUrl !== undefined && (typeof r.prUrl !== 'string' || !parseGitHubPrRepo(r.prUrl)))
+    return 'prUrl must be an https://github.com/<owner>/<repo>/pull/<n> URL';
   if (r.graphVersion !== undefined && (typeof r.graphVersion !== 'string' || r.graphVersion.length > 100)) return 'invalid graphVersion';
+  return undefined;
+}
+
+/** Checks that `prUrl` targets a repository source of the run's application with `allowPullRequests: true`. */
+export async function validatePrRepositoryForRun(runId: string, prUrl: string): Promise<string | undefined> {
+  const repo = parseGitHubPrRepo(prUrl);
+  if (!repo) return 'prUrl must be an https://github.com/<owner>/<repo>/pull/<n> URL';
+  const run = await getRun(runId);
+  if (!run) return 'run not found';
+  if (!run.application) return 'pull requests require an application with an allowed repository source';
+  const sources = await getApplicationSources(run.application);
+  const allowed = (sources?.projects ?? [])
+    .flatMap((p) => p.sources)
+    .some((s) => s.kind === 'repository' && s.allowPullRequests && s.repo.toLowerCase() === repo.toLowerCase());
+  if (!allowed) return `pull requests are not allowed on ${repo} for ${run.application}`;
+  return undefined;
+}
+
+export function validateDecision(d: Partial<Record<keyof AgentRunDecisionRequest, unknown>> | null | undefined): string | undefined {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return 'expected a JSON object';
+  if (typeof d.approve !== 'boolean') return 'approve must be a boolean';
+  if (d.reason !== undefined && (typeof d.reason !== 'string' || d.reason.length > 2000)) return 'reason must be at most 2,000 characters';
   return undefined;
 }
 
 /** Marks the run succeeded and releases it. False when the worker no longer holds it. */
 export async function completeRun(runId: string, workerId: string, r: RunResult): Promise<boolean> {
+  if (r.prUrl !== undefined) {
+    const problem = await validatePrRepositoryForRun(runId, r.prUrl);
+    if (problem) throw new Error(problem);
+  }
   const db = await getDb();
-  const rows = await db.query(
+  const rows = await db.query<{ id: string; application: string | null }>(
     `update agent_runs
         set status = 'succeeded', outcome = $3, summary = $4, confidence = $5, pr_url = $6,
             graph_version = coalesce($7, graph_version), finished_at = now(),
             locked_by = null, lease_until = null, resume_payload = null, error = null
       where id = $1 and locked_by = $2 and status = 'running'
-      returning id`,
+      returning id, application`,
     [runId, workerId, r.outcome, r.summary ?? null, r.confidence ?? null, r.prUrl ?? null, r.graphVersion ?? null],
   );
-  if (rows.length) await notifyRunsChanged(db, { id: runId, status: 'succeeded' });
+  if (rows.length) {
+    await notifyRunsChanged(db, { id: runId, status: 'succeeded' });
+    if (r.prUrl) {
+      await audit(null, 'agent.pr.opened', runId, {
+        prUrl: r.prUrl,
+        ...(rows[0].application ? { application: rows[0].application } : {}),
+      });
+    }
+  }
   return rows.length > 0;
 }
 

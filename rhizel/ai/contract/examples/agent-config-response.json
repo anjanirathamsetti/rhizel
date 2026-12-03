@@ -19,6 +19,12 @@
       "maxToolCalls": 40,
       "maxMinutes": 10,
       "maxRunsPerDay": 20
+    },
+    "pullRequests": {
+      "branchPrefix": "rhizel/fix-",
+      "reviewers": "",
+      "labels": "rhizel, ai-fix",
+      "draft": true
     }
   }
 }

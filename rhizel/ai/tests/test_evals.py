@@ -17,6 +17,10 @@ async def test_every_seed_case_passes_with_its_scripted_answers():
     # the obvious client error stops after triage: one model call, no code read
     email = next(r for r in results if r.id == "users-invalid-email-400")
     assert email.model_calls == 1 and email.tool_calls == 0
+    # the PR-proposal case pauses at awaiting_approval, gets approved, and opens a PR via fake write tools
+    pr_case = next(r for r in results if r.id == "inventory-off-by-one-pr")
+    assert pr_case.outcome == "pr-opened" and pr_case.checks.get("proposal") is True
+    assert any(t.startswith("pr acme/inventory:") for t in pr_case.tools_used)
 
 
 async def test_a_wrong_conclusion_fails_grading():

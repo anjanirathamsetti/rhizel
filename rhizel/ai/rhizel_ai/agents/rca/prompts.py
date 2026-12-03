@@ -8,7 +8,7 @@ from typing import Any
 
 from langchain_core.messages import HumanMessage
 
-PROMPT_VERSION = "rca-prompts-1"
+PROMPT_VERSION = "rca-prompts-2"
 
 SYSTEM = """You are Rhizel's root-cause analysis agent. Rhizel records every function call of a request \
 (arguments, return values, errors, logs and outgoing HTTP calls), so you investigate from real call data, \
@@ -56,5 +56,6 @@ def synthesize(triage: dict[str, Any], observations: list[dict[str, Any]], inves
         + "\n```\n"
         + (f"Investigator's summary: {investigation_summary}\n" if investigation_summary else "No code or traces were read beyond the evidence pack.\n")
         + "Give your conclusion. Cite evidence by trace id, span name, file:line or commit. "
-        "Only propose a diff for code you have actually read."
+        "Only propose a diff for code you have actually read; when you include `fix_diff`, format it as a "
+        "unified diff (`--- a/<path>`, `+++ b/<path>`, `@@ -line,count +line,count @@`) with exact context lines."
     )

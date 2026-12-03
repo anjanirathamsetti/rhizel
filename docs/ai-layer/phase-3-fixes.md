@@ -2,43 +2,58 @@
 
 ## Status
 
-Planned. Depends on [Phase 2](phase-2-depth.md). Back to [README](README.md).
+**Done** on 2026-12-02. Built directly on [Phase 0](phase-0-foundations.md) and [Phase 1](phase-1-rca-v1.md) on branch `feat/ai-settings-rca-redaction` ([Phase 2](phase-2-depth.md) is still pending). Back to [README](README.md).
 
 ## Goal
 
-Let the agent propose a fix and, with a person's approval, open a pull request.
+Let the RCA agent turn a `fix-suggested` unified diff into a reviewed pull request: validate the patch against the code actually read, pause the run for human approval, and on approval create a branch, commit the change and open a pull request on an allowed repository.
 
-## Scope
+## What was built
 
-- A `propose_fix` node, then an approval gate (`interrupt_before`), then a PR step.
-- A UI approve and decline endpoint that calls `resumeRun` with the decision.
-- GitHub MCP write tools for simple fixes. When a fix must be built and tested, use a Claude Agent SDK sandbox instead.
-- Only repositories whose source has `allowPullRequests` enabled.
-- Run outcome `fix-suggested` before approval and `pr-opened` (with `prUrl`) after.
-- Audit entries for approvals, declines and opened PRs.
+### Worker (`rhizel/ai/rhizel_ai`)
 
-## Builds on
+| Item                   | Files                                                          | What it does and why                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Write tool catalog     | `tools/catalog.py`                                             | Keeps `select()` strictly read-only for `investigate` and every pre-approval node. Adds `DEFAULT_WRITE_CODE_TOOLS` (`open_pull_request` → `create_branch`, `create_or_update_file`, `push_files`, `create_pull_request`), `select_write()`, `read_file_tools()`, `classify_write_tools()`, and `is_forbidden_write_tool()` (refuses `merge`, `delete`, `force`, `close`, SQL DDL/DML, etc., even on a misconfigured override). Scoped to `RHIZEL_MCP_CODE_SERVERS`.                                                                                           |
+| PR tool guard          | `runtime/guard.py`                                             | Extends `RunScope` (`pr_repos`, `allowed_head_branch`, `allowed_write_paths`) and `GuardPolicy` (`branch_create_tools`, `file_write_tools`, `pr_open_tools`). Refuses any write tool unless explicitly granted by the policy, refuses destructive verbs and `force=True`, checks that `owner`/`repo` belongs to the run's application with `allowPullRequests: true`, requires branching from the configured base branch, forbids pushing to the base branch, restricts file writes to the approved branch and file paths, and verifies PR `head` and `base`. |
+| Unified diff validator | `agents/rca/diff.py`                                           | Parses unified diffs, normalizes MCP `get_file_contents` outputs, enforces `MAX_PATCH_FILES = 3`, `MAX_PATCH_LINES = 80` and `MAX_PATCHABLE_FILE_CHARS = 64_000`, verifies every touched file was read during `investigate` from a single repository with `allowPullRequests: true` (and within configured `paths` when present), and applies hunks cleanly in memory (`build_patch_plan`).                                                                                                                                                                   |
+| RCA graph & prompts    | `agents/rca/graph.py`, `prompts.py`, `render.py`               | Bumps `GRAPH_VERSION = "rca-1.1.0"` and `PROMPT_VERSION = "rca-prompts-2"`. Records untruncated file reads during `investigate`. Adds `propose_fix`, `approval_gate` (`interrupt_before=["approval_gate"]`, using `approval_prompt` and `approval` state keys for Python 3.10+ compatibility), and deterministic post-approval `open_pr`. Renders proposal markdown while paused, PR links on `pr-opened`, and reviewer attribution + optional reason on decline.                                                                                             |
+| Evals & fake backend   | `evals/backend.py`, `evals/harness.py`, `evals/build_cases.py` | Stores `prUrl` on completion in `FakeBackend`, adds fake GitHub write tools (`create_branch`, `create_or_update_file`, `push_files`, `create_pull_request`) plus forbidden write traps to `fake_github`, and adds the `inventory-off-by-one-pr` eval case covering pause, approval and PR creation.                                                                                                                                                                                                                                                           |
 
-| Phase 0 piece | Path |
-|---|---|
-| `awaiting_approval` status and "Needs approval" UI | `rhizel/frontend/src/features/ai/components/run-meta.tsx`, `run-detail-page.tsx` |
-| Pause and resume | `resumeRun`, `awaitApproval` in `rhizel/backend/src/repositories/ai-worker-repository.ts` |
-| Gate convention (`approval`, `approval_prompt`) and resume handling | `rhizel/ai/rhizel_ai/agents/base.py`, `rhizel/ai/rhizel_ai/worker.py` |
-| Checkpoints survive the pause | `rhizel/ai/rhizel_ai/runtime/checkpointer.py` |
-| Tool guard (allowlist, repository scope) | `rhizel/ai/rhizel_ai/runtime/guard.py` |
-| `allowPullRequests` on repository sources | `RepositorySource` in `packages/shared/src/api-types.ts` |
-| `prUrl` on completion | `RunResult` in `rhizel/backend/src/repositories/ai-worker-repository.ts` |
+### Backend (`rhizel/backend/src`) & Shared (`packages/shared`)
+
+| Item                       | Files                                                                                        | What it does and why                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------- | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Public decision API        | `http/ai/runs/_id/decision.ts`, `rhizel/frontend/src/app/api/ai/runs/[id]/decision/route.ts` | `POST /api/ai/runs/:id/decision` (`member` or above). Validates `{ approve: boolean, reason?: string }` (`reason` ≤ 2,000 chars), returns 409 unless `run.status === 'awaiting_approval'`, calls `resumeRun(id, { approve, reason, by: { id, name } })`, writes `agent.run.approved` / `agent.run.declined` to `audit_log`, and returns `{ run }` with `usage` and `feedback`. |
+| `prUrl` validation & audit | `repositories/ai-worker-repository.ts`, `http/internal/ai/runs/_id/complete.ts`              | `validateRunResult` requires `prUrl` to match `https://github.com/<owner>/<repo>/pull/<n>`. `validatePrRepositoryForRun` and `completeRun` verify `<owner>/<repo>` is a repository source of the run's application with `allowPullRequests: true`, rejecting mismatches with 400 and auditing `agent.pr.opened` on success.                                                    |
+| Evidence & agent config    | `domain/evidence.ts`, `http/internal/ai/agent-config.ts`                                     | Includes `allowPullRequests` on repository `EvidenceSource` entries and `pullRequests` (`branchPrefix`, `reviewers`, `labels`, `draft`) on `/api/internal/ai/agent-config`.                                                                                                                                                                                                    |
+| Shared types & contract    | `packages/shared/src/api-types.ts`, `rhizel/ai/contract/`                                    | Adds `AgentRunDecisionRequest` and `AgentRunDecision`; adds `decision-request.json` and `resume-payload.json` and updates `evidence-response.json`, `agent-config-response.json` and `contract.py`.                                                                                                                                                                            |
+
+### Frontend (`rhizel/frontend/src`)
+
+| Item              | Files                                                                        | What it does and why                                                                                                                                                                                                                                                                                                                                                                        |
+| ----------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Approval controls | `features/ai/components/run-approval.tsx`, `features/ai/run-detail-page.tsx` | On `awaiting_approval` runs, displays the rendered proposal summary and diff. Members and admins (`useCan('member')`) get **Approve & open PR** and **Decline** (with optional reason up to 2,000 chars), updating the cached run immediately; viewers see a read-only notice. Completed `pr-opened` runs link the outcome pill, inline `PR #n` references, and the sidebar row to `prUrl`. |
+| Audit labels      | `features/admin/audit-labels.ts`                                             | Plain-language labels for `agent.run.started`, `agent.run.approved`, `agent.run.declined`, and `agent.pr.opened`.                                                                                                                                                                                                                                                                           |
+
+## Design decisions and answered questions
+
+1. **Bifrost exposes every MCP tool (writes included) to the virtual key.** The worker catalog and `ToolGuard` are the barrier: `select()` refuses every write tool in `investigate` and all pre-approval nodes; `select_write()` is called only inside `open_pr` after human approval and is wrapped in its own `GuardPolicy` and `RunScope`.
+2. **Double repository check.** Both the worker guard (before any MCP write call) and the backend (`completeRun` / `/api/internal/ai/runs/:id/complete`) check that the target `<owner>/<repo>` belongs to the run's application and has `allowPullRequests: true`.
+3. **Simple fixes only (unified diff limits).** `propose_fix` accepts unified diffs touching at most `MAX_PATCH_FILES = 3` files (each ≤ 64 KB) and `MAX_PATCH_LINES = 80` added/removed lines, restricted to files actually read during `investigate`. Any diff that fails to parse, fails to apply cleanly, touches unread files, or exceeds the limits finishes as `fix-suggested` with no pause and zero writes.
+4. **Deterministic `open_pr`.** After a person approves a diff, `open_pr` invokes the guarded branch/commit/PR MCP tools directly from the approved `proposal` state rather than calling an LLM again, preventing post-approval diff drift.
+5. **Approver role.** `member` or `admin` (`withAuth('member', ...)` and `useCan('member')`), matching run feedback and manual run triggers. Viewers get a read-only view.
+6. **Approval gate convention kept.** Uses `interrupt_before=["approval_gate"]` with `approval_prompt` and `approval` state keys rather than `interrupt()` inside a node, preserving Python 3.10 compatibility.
 
 ## Done when
 
-- A run pauses as "Needs approval" with the proposed change shown, and a member can approve or decline it in the UI.
-- Approval resumes the run on any worker and opens a PR only on a repository with `allowPullRequests`.
-- Decline ends the run without any write.
-- Write tools are unreachable at every earlier step (guard allowlist test).
+- [x] A run pauses as "Needs approval" with the proposed change shown, and a member can approve or decline it in the UI (viewers read-only).
+- [x] Approval resumes the run on any worker from its checkpoint and opens a PR only on a repository of the run's application with `allowPullRequests: true`.
+- [x] Decline ends the run as `fix-suggested` with zero write calls, recording who declined and any reason.
+- [x] Write tools are unreachable at every step before `open_pr`, and base-branch pushes, merges, deletes and unauthorized repositories are refused.
 
-## Open questions
+## Open items / not verified yet
 
-- Can Bifrost hide write tools per virtual key, or must the guard be the only barrier?
-- Simple fix through MCP or sandbox: what rule decides?
-- Which role may approve (member or admin)?
-- Does `interrupt()` need to be revisited once production runs Python 3.12 or newer?
+- **Claude Agent SDK sandbox (build & test fixes):** Out of scope for Phase 3; complex multi-file or build-verified fixes remain a future extension.
+- **Live Bifrost & GitHub MCP gateway:** Tested end to end against scripted models, `FakeBackend`, PGlite, and fake GitHub MCP tools (`--models bifrost` was not run because real model calls cost money, and real GitHub MCP write tool argument shapes such as `create_branch` / `create_or_update_file` / `push_files` / `create_pull_request` have not yet been exercised against a live Bifrost gateway).
+- **Reviewers and labels:** `pullRequests.reviewers` and `pullRequests.labels` are carried in `agent-config`, while the standard GitHub MCP `create_pull_request` call opens the PR (with `draft` honoured) without separate post-PR reviewer/label mutations.

@@ -101,7 +101,8 @@
         "type": "backend",
         "repo": "acme/catalog",
         "branch": "main",
-        "paths": []
+        "paths": [],
+        "allowPullRequests": false
       }
     ],
     "notes": [],

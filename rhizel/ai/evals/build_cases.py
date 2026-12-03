@@ -42,6 +42,7 @@ def pack(
     comparison: Optional[list[dict[str, Any]]] = None,
     status_code: int = 500,
     language: str = "node",
+    allow_prs: bool = False,
 ) -> dict[str, Any]:
     trace_id = h(app + route, 32)
     failing = path[-1]
@@ -69,7 +70,7 @@ def pack(
             "outbound": outbound or [],
         },
         "stack": stack,
-        "sources": [{"project": project, "type": "backend", "repo": repo, "branch": "main", "paths": []}],
+        "sources": [{"project": project, "type": "backend", "repo": repo, "branch": "main", "paths": [], "allowPullRequests": allow_prs}],
         "notes": [],
         "tokens": 2500,
     }
@@ -327,6 +328,88 @@ CASES: list[dict[str, Any]] = [
                 {"text": "place() holds a transaction (one connection) while awaiting the ~3s fraud call, and save() takes a second connection from the pool."},
                 finding("fix-suggested", "code-bug", "CheckoutService.place holds a database transaction open across the ~3s fraud call, and OrderRepository.save takes a second pool connection, so under load the pool is exhausted.",
                         [("src/checkout/checkout.service.ts", 4), ("src/orders/order.repository.ts", 2)], 0.72, fix="Score fraud before opening the transaction and reuse tx in save."),
+            ],
+        },
+    },
+    {
+        "id": "inventory-off-by-one-pr",
+        "description": "InsufficientStockError: Requested 5 units of SKU-900 when available is 5 in ReservationService.hold",
+        "evidence": pack(
+            app="inventory-api",
+            repo="acme/inventory",
+            project="inventory-api",
+            method="POST",
+            route="/api/reservations",
+            status_code=409,
+            allow_prs=True,
+            group={"count": 64, "users": 52},
+            path=[
+                span(1, "POST /api/reservations", "http", 0, status="error", ms=14),
+                span(
+                    2,
+                    "ReservationService.hold",
+                    "service",
+                    1,
+                    status="error",
+                    args=[{"sku": "SKU-900", "qty": 5}],
+                    error={"name": "InsufficientStockError", "message": "Requested 5 units of SKU-900 when available is 5"},
+                ),
+            ],
+            around=[span(3, "StockRepository.available", "repository", 2, args=["SKU-900"], result=5)],
+            comparison=[span(3, "StockRepository.available", "repository", 2, args=["SKU-900"], result=6)],
+            stack=[{"fn": "ReservationService.hold", "file": "/app/src/stock/reservation.service.ts", "line": 4, "column": 11}],
+        ),
+        "files": {
+            "src/stock/reservation.service.ts": (
+                "export async function hold(sku: string, qty: number) {\n"
+                "  const available = await stockRepo.available(sku);\n"
+                "  if (available <= qty) {\n"
+                "    throw new InsufficientStockError(`Requested ${qty} units of ${sku} when available is ${available}`);\n"
+                "  }\n"
+                "  return stockRepo.decrement(sku, qty);\n"
+                "}\n"
+            )
+        },
+        "agent": {"tools": {"open_pull_request": True}},
+        "approval": {"approve": True, "by": {"id": "u_eval", "name": "Eval Reviewer"}},
+        "expected": {
+            "category": "code-bug",
+            "keywords": [["available"], ["<=", "<", "exact", "off-by-one"]],
+            "files": ["reservation.service.ts"],
+            "outcome": ["pr-opened"],
+            "pr_proposal": True,
+        },
+        "scripted": {
+            "small": [
+                triage(
+                    "code-bug",
+                    "ReservationService.hold rejects exact-remaining orders because it checks available <= qty instead of available < qty.",
+                    [("/app/src/stock/reservation.service.ts", 4, "rejects when available == qty")],
+                )
+            ],
+            "mid": [
+                read("acme/inventory", "src/stock/reservation.service.ts"),
+                {"text": "reservation.service.ts:3 uses `available <= qty`, throwing InsufficientStockError when available equals qty (5 == 5)."},
+                finding(
+                    "fix-suggested",
+                    "code-bug",
+                    "ReservationService.hold compares `available <= qty` instead of `available < qty`, rejecting orders that reserve the exact remaining stock.",
+                    [("src/stock/reservation.service.ts", 3)],
+                    0.91,
+                    fix="Allow reserving the last units in stock by rejecting only when `available < qty`.",
+                    fix_diff=(
+                        "--- a/src/stock/reservation.service.ts\n"
+                        "+++ b/src/stock/reservation.service.ts\n"
+                        "@@ -1,6 +1,6 @@\n"
+                        " export async function hold(sku: string, qty: number) {\n"
+                        "   const available = await stockRepo.available(sku);\n"
+                        "-  if (available <= qty) {\n"
+                        "+  if (available < qty) {\n"
+                        "     throw new InsufficientStockError(`Requested ${qty} units of ${sku} when available is ${available}`);\n"
+                        "   }\n"
+                        "   return stockRepo.decrement(sku, qty);"
+                    ),
+                ),
             ],
         },
     },

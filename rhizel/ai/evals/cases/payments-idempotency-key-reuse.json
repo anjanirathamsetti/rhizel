@@ -103,7 +103,8 @@
         "type": "backend",
         "repo": "acme/payments",
         "branch": "main",
-        "paths": []
+        "paths": [],
+        "allowPullRequests": false
       }
     ],
     "notes": [],

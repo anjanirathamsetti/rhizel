@@ -1,9 +1,10 @@
 """The tool guard: every tool call an agent makes passes through here.
 
-Bifrost decides which MCP servers the service user may reach; the guard adds what only Rhizel knows:
-which tools each subagent may use, which application's repositories and databases a run may touch,
-read-only SQL, result size limits, secret scrubbing, and an audit step per call. Tools always run in
-the worker so these checks can't be skipped.
+Bifrost exposes every tool of every approved MCP server to the virtual key (writes included); the guard
+is the barrier that enforces what only Rhizel knows: which tools each node may use, which application's
+repositories and databases a run may touch, which repositories allow pull requests and on what branches,
+read-only SQL, result size limits, secret scrubbing, and an audit step per call. Tools always run in the
+worker so these checks can't be skipped.
 """
 
 from __future__ import annotations
@@ -16,9 +17,10 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 import sqlglot
-from sqlglot import exp
 from langchain_core.tools import BaseTool, StructuredTool
+from sqlglot import exp
 
+from ..tools.catalog import is_forbidden_write_tool, is_write_tool
 from .budget import BudgetExceeded, RunBudget
 from .redact import scrub, scrub_deep
 
@@ -35,6 +37,12 @@ class RunScope:
     repos: frozenset[str] = frozenset()  # "owner/name", lower-case
     #: allowed tables per database connection name, lower-case ("schema.table" or "table")
     databases: dict[str, frozenset[str]] = field(default_factory=dict)
+    #: repositories with `allowPullRequests: true`, mapping lower-case "owner/name" -> configured base branch
+    pr_repos: dict[str, str] = field(default_factory=dict)
+    #: when set, PR write calls may only create/push/open from this exact head branch
+    allowed_head_branch: Optional[str] = None
+    #: when non-empty, file commits may only touch these exact relative paths
+    allowed_write_paths: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -48,6 +56,10 @@ class GuardPolicy:
     repo_query_tools: frozenset[str] = frozenset()
     #: tools that must name one of the run's repositories (`owner` + `repo`, or `repo` as "owner/name") on every call
     repo_tools: frozenset[str] = frozenset()
+    #: explicit PR write tool roles (only populated inside `open_pr` after human approval)
+    branch_create_tools: frozenset[str] = frozenset()
+    file_write_tools: frozenset[str] = frozenset()
+    pr_open_tools: frozenset[str] = frozenset()
 
 
 AuditFn = Callable[[str, dict[str, Any], str, float], Awaitable[None]]
@@ -108,6 +120,14 @@ def _repo_of(args: dict[str, Any]) -> Optional[str]:
     return None
 
 
+def _valid_rel_path(path: Any) -> bool:
+    if not isinstance(path, str) or not path.strip():
+        return False
+    if path.startswith("/") or "\\" in path:
+        return False
+    return ".." not in path.split("/")
+
+
 _QUALIFIER = re.compile(r"(?i)(?<!\S)(repo|org|user|owner):(\S+)")
 
 
@@ -140,15 +160,81 @@ class ToolGuard:
     def __init__(self, policy: GuardPolicy, scope: RunScope, budget: RunBudget, audit: Optional[AuditFn] = None):
         self.policy, self.scope, self.budget, self.audit = policy, scope, budget, audit
 
+    def _check_pr_write(self, name: str, args: dict[str, Any], repo: Optional[str]) -> None:
+        if args.get("force") is True or args.get("force_push") is True:
+            raise GuardError("force-push is never allowed")
+        if repo is None:
+            raise GuardError("name the repository (owner and repo) for this pull request step")
+        if repo not in self.scope.repos:
+            raise GuardError(f"repository {repo} is not one of this application's sources")
+        base_branch = self.scope.pr_repos.get(repo)
+        if not base_branch:
+            raise GuardError(f"pull requests are not allowed on repository {repo}")
+
+        if name in self.policy.branch_create_tools:
+            branch = args.get("branch")
+            if not isinstance(branch, str) or not branch.strip():
+                raise GuardError("target branch name is required")
+            if branch == base_branch:
+                raise GuardError(f"cannot create or overwrite base branch {base_branch}")
+            if self.scope.allowed_head_branch and branch != self.scope.allowed_head_branch:
+                raise GuardError(f"branch must be {self.scope.allowed_head_branch}")
+            from_branch = args.get("from_branch")
+            if from_branch != base_branch:
+                raise GuardError(f"branch must be created from configured base branch {base_branch}")
+            return
+
+        if name in self.policy.file_write_tools:
+            branch = args.get("branch")
+            if not isinstance(branch, str) or not branch.strip():
+                raise GuardError("target branch is required when committing files")
+            if branch == base_branch:
+                raise GuardError(f"pushing directly to base branch {base_branch} is forbidden")
+            if self.scope.allowed_head_branch and branch != self.scope.allowed_head_branch:
+                raise GuardError(f"commits are only allowed on branch {self.scope.allowed_head_branch}")
+            if "files" in args:
+                files = args.get("files")
+                if not isinstance(files, list) or not files:
+                    raise GuardError("files must be a non-empty list")
+                paths = [f.get("path") if isinstance(f, dict) else None for f in files]
+            else:
+                paths = [args.get("path")]
+            for path in paths:
+                if not _valid_rel_path(path):
+                    raise GuardError("a valid relative file path is required")
+                if self.scope.allowed_write_paths and path not in self.scope.allowed_write_paths:
+                    raise GuardError(f"file {path} is not in the approved fix proposal")
+            return
+
+        if name in self.policy.pr_open_tools:
+            base = args.get("base")
+            head = args.get("head")
+            if base != base_branch:
+                raise GuardError(f"pull request base branch must be {base_branch}")
+            if not isinstance(head, str) or not head.strip() or head == base_branch:
+                raise GuardError("pull request head branch must be a separate fix branch")
+            if self.scope.allowed_head_branch and head != self.scope.allowed_head_branch:
+                raise GuardError(f"pull request head branch must be {self.scope.allowed_head_branch}")
+
     def check(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         """Validates (and possibly rewrites) the arguments of a call; raises GuardError when refused."""
+        if is_forbidden_write_tool(name):
+            raise GuardError(f"tool {name} performs a forbidden write operation")
         if name not in self.policy.allowed_tools:
             raise GuardError(f"tool {name} is not available to this step")
+        pr_write_tools = self.policy.branch_create_tools | self.policy.file_write_tools | self.policy.pr_open_tools
+        if is_write_tool(name) and name not in pr_write_tools:
+            raise GuardError(f"write tool {name} is not allowed in this step")
+
         repo = _repo_of(args)
-        if repo is None and name in self.policy.repo_tools:
-            raise GuardError("name the repository (owner and repo) to read from")
-        if repo is not None and repo not in self.scope.repos:
-            raise GuardError(f"repository {repo} is not one of this application's sources")
+        if name in pr_write_tools:
+            self._check_pr_write(name, args, repo)
+        else:
+            if repo is None and name in self.policy.repo_tools:
+                raise GuardError("name the repository (owner and repo) to read from")
+            if repo is not None and repo not in self.scope.repos:
+                raise GuardError(f"repository {repo} is not one of this application's sources")
+
         if name in self.policy.repo_query_tools:
             key = "query" if "query" in args else "q"
             if not isinstance(args.get(key), str):
@@ -190,4 +276,4 @@ class ToolGuard:
         return StructuredTool.from_function(coroutine=run, name=tool.name, description=tool.description, args_schema=tool.args_schema)
 
     def wrap_all(self, tools: Iterable[BaseTool]) -> list[BaseTool]:
-        return [self.wrap(t) for t in tools if t.name in self.policy.allowed_tools]
+        return [self.wrap(t) for t in tools if t.name in self.policy.allowed_tools and not is_forbidden_write_tool(t.name)]

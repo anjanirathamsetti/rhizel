@@ -159,6 +159,8 @@ class FakeBackend:
             self.usage.setdefault(rid, []).extend(body["entries"])
         elif action == "complete":
             r.update(status="succeeded", outcome=body["outcome"], summary=body.get("summary"), confidence=body.get("confidence"))
+            if "prUrl" in body:
+                r["prUrl"] = body["prUrl"]
             r["_graph_version"] = body.get("graphVersion")
             self.locks[rid] = None
         elif action == "fail":

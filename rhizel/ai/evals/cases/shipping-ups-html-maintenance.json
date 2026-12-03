@@ -100,7 +100,8 @@
         "type": "backend",
         "repo": "acme/shipping",
         "branch": "main",
-        "paths": []
+        "paths": [],
+        "allowPullRequests": false
       }
     ],
     "notes": [],

@@ -61,11 +61,14 @@ Python 3.10+ works; production images should use 3.12+.
 
 ## RCA agent
 
-`load_evidence → dedupe → triage → investigate → synthesize → save → finalize`, with early exits when
-there is no evidence, when the same error was answered before (no model call), or when triage finds the
-evidence already explains the failure. The tools it may use are the ones switched on in **Settings →
-Agents** (Rhizel trace tools, and GitHub code reads through the Bifrost MCP gateway, limited to the
-application's repositories).
+`load_evidence → dedupe → triage → investigate → synthesize → save → [propose_fix → approval_gate → open_pr] → finalize`,
+with early exits when there is no evidence, when the same error was answered before (no model call), or
+when triage finds the evidence already explains the failure. When a `fix-suggested` finding carries a
+valid unified `fix_diff` (at most 3 files and 80 changed lines against files read during `investigate`),
+`open_pull_request` is enabled in **Settings → Agents**, and the target repository source has
+`allowPullRequests` enabled, `propose_fix` builds the proposal and pauses before `approval_gate` as
+`awaiting_approval`. A member or admin can approve (running `open_pr` and completing as `pr-opened`) or
+decline (completing as `fix-suggested` with zero writes).
 
 The Bifrost gateway exposes every tool of every server to the virtual key, writes included, so the
 worker does all the restricting:
@@ -74,11 +77,15 @@ worker does all the restricting:
   to any other name is refused as an unknown tool.
 - A gateway tool matches only by its exact name or `<code server><separator><name>` for the servers in
   `RHIZEL_MCP_CODE_SERVERS`, so `gitlab-get_file_contents` or `postgres-execute_sql` never match.
-- Tools whose names look like writes (create, update, delete, push, merge, execute…) are refused even if
-  a mapping points at them.
-- The guard requires an `owner`/`repo` on code tools and checks it against the application's sources,
-  adds `repo:` qualifiers to code searches, checks the tool-call budget, scrubs and trims every result,
-  and audits every call. A refused or failing call goes back to the model as text; it never ends the run.
+- `select()` (used by `investigate`) refuses every tool whose name looks like a write, even if a mapping
+  points at it.
+- `select_write()` (used only inside `open_pr` after human approval) maps `open_pull_request` to
+  `create_branch`, `create_or_update_file`, `push_files` and `create_pull_request` (overrideable via
+  `RHIZEL_MCP_TOOL_NAMES`), while still refusing destructive writes (`merge`, `delete`, `force`, `close`…).
+- The guard requires an `owner`/`repo` on code tools and checks it against the application's sources
+  (and `allowPullRequests` + configured base/fix branches + approved file paths for PR writes), adds
+  `repo:` qualifiers to code searches, checks the tool-call budget, scrubs and trims every result, and
+  audits every call.
 
 Bump `PROMPT_VERSION` in `agents/rca/prompts.py` whenever prompt text
 changes and `GRAPH_VERSION` in `graph.py` when nodes or state change.

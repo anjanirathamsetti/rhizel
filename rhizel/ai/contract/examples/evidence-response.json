@@ -272,7 +272,8 @@
         "type": "backend",
         "repo": "acme/orders",
         "branch": "main",
-        "paths": ["services/orders"]
+        "paths": ["services/orders"],
+        "allowPullRequests": false
       },
       {
         "project": "storefront",

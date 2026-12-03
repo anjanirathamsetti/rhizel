@@ -28,6 +28,17 @@ class TriggeredBy(Wire):
     name: str
 
 
+class DecisionRequest(Wire):
+    approve: bool
+    reason: Optional[str] = None
+
+
+class ResumePayload(Wire):
+    approve: bool
+    reason: Optional[str] = None
+    by: TriggeredBy
+
+
 class AgentRun(Wire):
     id: str
     agent: str
@@ -267,6 +278,7 @@ class EvidenceSource(Wire):
     repo: Optional[str] = None
     branch: Optional[str] = None
     paths: Optional[list[str]] = None
+    allow_pull_requests: Optional[bool] = None
     api: Optional[ApiRef] = None
     runbook: Optional[RunbookRef] = None
 
@@ -289,6 +301,10 @@ class EvidencePack(Wire):
     @property
     def repos(self) -> list[str]:
         return [s.repo for s in self.sources if s.repo]
+
+    @property
+    def pr_sources(self) -> list[EvidenceSource]:
+        return [s for s in self.sources if s.repo and s.allow_pull_requests]
 
 
 class EvidenceResponse(Wire):
@@ -359,6 +375,13 @@ class AgentLimits(Wire):
     max_runs_per_day: int
 
 
+class PullRequestSettings(Wire):
+    branch_prefix: str
+    reviewers: str = ""
+    labels: str = ""
+    draft: bool = True
+
+
 class AgentSettings(Wire):
     enabled: bool
     #: tool ids from the Agents settings page (snake_case ids, not field names)
@@ -366,6 +389,7 @@ class AgentSettings(Wire):
     autonomy: Literal["report", "suggest-fix", "draft-pr"]
     require_approval: bool
     limits: AgentLimits
+    pull_requests: Optional[PullRequestSettings] = None
 
 
 class AgentConfigResponse(Wire):

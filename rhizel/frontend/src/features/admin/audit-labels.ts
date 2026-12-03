@@ -17,6 +17,10 @@ const LABELS: Record<string, string> = {
   'api_key.created': 'Created an API key',
   'api_key.revoked': 'Revoked an API key',
   'data.traces_cleared': 'Deleted all trace data',
+  'agent.run.started': 'Started an agent run',
+  'agent.run.approved': 'Approved an agent pull request',
+  'agent.run.declined': 'Declined an agent pull request',
+  'agent.pr.opened': 'Opened an agent pull request',
 };
 
 export const auditLabel = (a: string) => LABELS[a] ?? (a.startsWith('settings.') ? `Changed ${a.split('.')[1]} settings` : a);

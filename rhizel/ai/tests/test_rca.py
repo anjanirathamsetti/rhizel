@@ -2,12 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from typing import Optional
 
+import pytest
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 
+from rhizel_ai.agents.rca.diff import MAX_PATCH_LINES
 from rhizel_ai.agents.rca.graph import GRAPH_VERSION
+from rhizel_ai.client import InternalApi
+from rhizel_ai.config import Settings
+from rhizel_ai.evals.backend import TOKEN
 from rhizel_ai.worker import Worker
 
 from .fake_models import Models, call, no_models, reply, tool_reply
@@ -250,10 +256,235 @@ async def test_findings_are_keyed_on_the_prompt_version(backend, settings, api, 
     await Worker(settings, api, models=models_for_full_run().factory, mcp_tools=fake_github(record)).run_once()
     from rhizel_ai.agents.rca import prompts
 
-    monkeypatch.setattr(prompts, "PROMPT_VERSION", "rca-prompts-2")
+    monkeypatch.setattr(prompts, "PROMPT_VERSION", "rca-prompts-custom")
     m = models_for_full_run()
     rid = backend.queue()
     await Worker(settings, api, models=m.factory, mcp_tools=fake_github(record)).run_once()
     assert backend.runs[rid]["status"] == "succeeded"
     assert m.calls("small") == 1  # a new prompt version investigates again
     assert len(backend.findings) == 2
+
+
+# ------------------------------------------------------------ Phase 3: approval-gated PRs
+
+UNIFIED_DIFF = (
+    f"--- a/{FILE}\n"
+    f"+++ b/{FILE}\n"
+    "@@ -1,3 +1,3 @@\n"
+    " export function apply(d) {\n"
+    "-  return d.percent\n"
+    "+  return d?.percent ?? 0\n"
+    " }"
+)
+
+
+class BranchArgs(BaseModel):
+    owner: str
+    repo: str
+    branch: str
+    from_branch: str
+
+
+class UpdateFileArgs(BaseModel):
+    owner: str
+    repo: str
+    path: str
+    content: str
+    message: str
+    branch: str
+
+
+class CreatePrArgs(BaseModel):
+    owner: str
+    repo: str
+    title: str
+    body: str
+    head: str
+    base: str
+    draft: bool = True
+
+
+def enable_prs(backend) -> None:
+    backend.agent = {**backend.agent, "tools": {**backend.agent["tools"], "open_pull_request": True}}
+    sources = [dict(s) for s in backend.evidence["sources"]]
+    sources[0] = {**sources[0], "allowPullRequests": True}
+    backend.evidence = {**backend.evidence, "sources": sources}
+
+
+def fake_github_pr(record: list[tuple[str, dict]]):
+    base_loader = fake_github(record)
+
+    async def create_branch(owner: str, repo: str, branch: str, from_branch: str) -> str:
+        record.append(("create_branch", {"owner": owner, "repo": repo, "branch": branch, "from_branch": from_branch}))
+        return json.dumps({"ref": f"refs/heads/{branch}", "token": "Bearer secret-gh-token-value"})
+
+    async def create_or_update_file(owner: str, repo: str, path: str, content: str, message: str, branch: str) -> str:
+        record.append(("create_or_update_file", {"owner": owner, "repo": repo, "path": path, "branch": branch, "content": content}))
+        return json.dumps({"path": path, "branch": branch})
+
+    async def create_pull_request(owner: str, repo: str, title: str, body: str, head: str, base: str, draft: bool = True) -> str:
+        record.append(("create_pull_request", {"owner": owner, "repo": repo, "head": head, "base": base, "draft": draft, "title": title}))
+        return json.dumps({"number": 42, "html_url": f"https://github.com/{owner}/{repo}/pull/42"})
+
+    async def forbidden(**kw) -> str:
+        raise AssertionError(f"forbidden tool should never run: {kw}")
+
+    async def list_tools() -> list:
+        read_tools = [t for t in await base_loader() if t.name != "github-create_pull_request"]
+        return [
+            *read_tools,
+            StructuredTool.from_function(coroutine=create_branch, name="github-create_branch", description="Create branch", args_schema=BranchArgs),
+            StructuredTool.from_function(
+                coroutine=create_or_update_file, name="github-create_or_update_file", description="Update file", args_schema=UpdateFileArgs
+            ),
+            StructuredTool.from_function(
+                coroutine=create_pull_request, name="github-create_pull_request", description="Create PR", args_schema=CreatePrArgs
+            ),
+            StructuredTool.from_function(coroutine=forbidden, name="github-merge_pull_request", description="Never allowed", args_schema=SearchArgs),
+            StructuredTool.from_function(coroutine=forbidden, name="github-delete_file", description="Never allowed", args_schema=FileArgs),
+        ]
+
+    return list_tools
+
+
+def models_for_pr(diff: str = UNIFIED_DIFF) -> Models:
+    return Models(
+        small=[tool_reply(call("Triage", TRIAGE))],
+        mid=[
+            tool_reply(call("github-get_file_contents", {"owner": "acme", "repo": "orders", "path": FILE}, "c1")),
+            reply(f"`{FILE}` reads d.percent without a null guard."),
+            tool_reply(call("RcaFinding", {**FINDING, "fix_diff": diff})),
+        ],
+    )
+
+
+async def test_pause_then_approve_opens_pr_and_keeps_writes_out_of_investigate(backend, settings, api):
+    enable_prs(backend)
+    record: list[tuple[str, dict]] = []
+    m = models_for_pr()
+    rid = backend.queue(id="abcd1234-5678")
+    worker = Worker(settings, api, models=m.factory, mcp_tools=fake_github_pr(record))
+
+    await worker.run_once()
+    paused = backend.runs[rid]
+    assert paused["status"] == "awaiting_approval"
+    assert "### Proposed pull request" in paused["summary"]
+    assert "```diff" in paused["summary"] and "d?.percent ?? 0" in paused["summary"]
+    # write tools were never shown to `investigate` and never called before approval
+    assert set(m.by_tier["mid"].bound[0]) == {"github-get_file_contents", "github-search_code", "get_trace", "search_traces"}
+    assert [name for name, _ in record] == ["get_file_contents"]
+
+    backend.approve(rid, {"approve": True, "by": {"id": "u_1", "name": "Dana Ops"}})
+    await worker.run_once()
+
+    done = backend.runs[rid]
+    assert done["status"] == "succeeded", done.get("error")
+    assert done["outcome"] == "pr-opened"
+    assert done["prUrl"] == "https://github.com/acme/orders/pull/42"
+    assert "PR #42" in done["summary"] and "Dana Ops" in done["summary"]
+
+    write_calls = [(name, args) for name, args in record if name != "get_file_contents"]
+    assert [name for name, _ in write_calls] == ["create_branch", "create_or_update_file", "create_pull_request"]
+    assert write_calls[0][1] == {"owner": "acme", "repo": "orders", "branch": "rhizel/fix-abcd1234", "from_branch": "main"}
+    assert write_calls[1][1]["branch"] == "rhizel/fix-abcd1234"
+    assert write_calls[1][1]["path"] == FILE
+    assert write_calls[1][1]["content"].startswith("export function apply(d) {\n  return d?.percent ?? 0\n}\n")
+    # full 30 KB file was preserved, not the 8 KB LLM-trimmed snippet
+    assert write_calls[1][1]["content"].count("// filler\n") == 3000
+    assert write_calls[2][1]["head"] == "rhizel/fix-abcd1234" and write_calls[2][1]["base"] == "main"
+
+    step_tools = [s["tool"] for s in backend.steps[rid]]
+    assert step_tools[-5:] == [
+        "approval_gate",
+        "github-create_branch",
+        "github-create_or_update_file",
+        "github-create_pull_request",
+        "open_pr",
+    ] or step_tools[-6:] == [
+        "approval_gate",
+        "github-create_branch",
+        "github-create_or_update_file",
+        "github-create_pull_request",
+        "open_pr",
+        "finalize",
+    ]
+    # secret in tool output was scrubbed before step audit
+    branch_step = next(s for s in backend.steps[rid] if s["tool"] == "github-create_branch")
+    assert "secret-gh-token-value" not in (branch_step.get("output") or "")
+
+
+async def test_pause_then_decline_finishes_with_zero_write_calls(backend, settings, api):
+    enable_prs(backend)
+    record: list[tuple[str, dict]] = []
+    rid = backend.queue(id="decl1234")
+    worker = Worker(settings, api, models=models_for_pr().factory, mcp_tools=fake_github_pr(record))
+
+    await worker.run_once()
+    assert backend.runs[rid]["status"] == "awaiting_approval"
+
+    backend.approve(rid, {"approve": False, "reason": "Hold off until freeze ends.", "by": {"id": "u_1", "name": "Dana Ops"}})
+    await worker.run_once()
+
+    done = backend.runs[rid]
+    assert done["status"] == "succeeded"
+    assert done["outcome"] == "fix-suggested"
+    assert "prUrl" not in done
+    assert "declined by **Dana Ops**" in done["summary"]
+    assert "Hold off until freeze ends." in done["summary"]
+    assert [name for name, _ in record] == ["get_file_contents"]
+    assert not any("create_" in s["tool"] or "push_" in s["tool"] for s in backend.steps[rid])
+
+
+@pytest.mark.parametrize(
+    "bad_diff",
+    [
+        # does not apply to the read file
+        f"--- a/{FILE}\n+++ b/{FILE}\n@@ -1,3 +1,3 @@\n export function wrongContext() {{\n-  return 1\n+  return 2\n }}",
+        # touches a file the agent never read
+        "--- a/services/orders/src/unread.ts\n+++ b/services/orders/src/unread.ts\n@@ -1,1 +1,1 @@\n-old\n+new",
+        # exceeds MAX_PATCH_LINES
+        f"--- a/{FILE}\n+++ b/{FILE}\n@@ -1,2 +1,{MAX_PATCH_LINES + 5} @@\n export function apply(d) {{\n"
+        + "".join(f"+  const x{i} = {i};\n" for i in range(MAX_PATCH_LINES + 2)),
+    ],
+)
+async def test_inapplicable_unread_or_oversized_diff_ends_without_pausing(backend, settings, api, bad_diff):
+    enable_prs(backend)
+    record: list[tuple[str, dict]] = []
+    rid = backend.queue()
+    await Worker(settings, api, models=models_for_pr(bad_diff).factory, mcp_tools=fake_github_pr(record)).run_once()
+
+    done = backend.runs[rid]
+    assert done["status"] == "succeeded"
+    assert done["outcome"] == "fix-suggested"
+    assert "prUrl" not in done
+    assert [name for name, _ in record] == ["get_file_contents"]
+
+
+async def test_resume_on_a_different_worker_continues_from_the_checkpoint(backend, settings, api):
+    enable_prs(backend)
+    record: list[tuple[str, dict]] = []
+    rid = backend.queue(id="move9876")
+
+    # Worker 1 investigates and pauses at the approval gate
+    await Worker(settings, api, models=models_for_pr().factory, mcp_tools=fake_github_pr(record)).run_once()
+    assert backend.runs[rid]["status"] == "awaiting_approval"
+
+    # Dana approves; Worker 2 claims and resumes from the stored checkpoint with zero model calls
+    backend.approve(rid, {"approve": True, "by": {"id": "u_2", "name": "Dana Ops"}})
+    settings_w2 = Settings(
+        rhizel_url=settings.rhizel_url,
+        service_token=TOKEN,
+        worker_id="worker-2",
+        heartbeat_seconds=30,
+        poll_seconds=0,
+    )
+    api_w2 = InternalApi(settings_w2.rhizel_url, TOKEN, "worker-2", transport=backend.transport(), retries=0)
+    try:
+        await Worker(settings_w2, api_w2, models=no_models, mcp_tools=fake_github_pr(record)).run_once()
+    finally:
+        await api_w2.aclose()
+
+    done = backend.runs[rid]
+    assert done["status"] == "succeeded"
+    assert done["outcome"] == "pr-opened"
+    assert done["prUrl"] == "https://github.com/acme/orders/pull/42"

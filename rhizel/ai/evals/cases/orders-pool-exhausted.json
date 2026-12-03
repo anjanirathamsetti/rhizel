@@ -94,7 +94,8 @@
         "type": "backend",
         "repo": "acme/orders",
         "branch": "main",
-        "paths": []
+        "paths": [],
+        "allowPullRequests": false
       }
     ],
     "notes": [],

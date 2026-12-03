@@ -155,7 +155,14 @@ describe('evidence building (pure)', () => {
     expect(svc.logs![0]).toEqual({ level: 'error', message: `discount missing, auth ${REDACTED}` });
     expect(pack.comparison?.traceId).toBe(healthy.id);
     expect(pack.sources).toEqual([
-      { project: 'storefront', type: 'backend', repo: 'acme/orders', branch: 'main', paths: ['services/orders'] },
+      {
+        project: 'storefront',
+        type: 'backend',
+        repo: 'acme/orders',
+        branch: 'main',
+        paths: ['services/orders'],
+        allowPullRequests: false,
+      },
     ]);
     // the outbound span carries no error object, so the fingerprint comes from the service error above it
     expect(pack.fingerprint).toBe(

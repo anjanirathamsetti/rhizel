@@ -41,6 +41,7 @@ export interface EvidenceSource {
   repo?: string;
   branch?: string;
   paths?: string[];
+  allowPullRequests?: boolean;
   api?: { name: string; baseUrl: string; docsUrl: string };
   runbook?: { title: string; url: string };
 }
@@ -234,7 +235,15 @@ function sourcesOf(projects: AppProject[] | undefined): EvidenceSource[] {
   const out: EvidenceSource[] = [];
   for (const p of projects ?? [])
     for (const s of p.sources) {
-      if (s.kind === 'repository') out.push({ project: p.name, type: p.type, repo: s.repo, branch: s.branch, paths: s.paths });
+      if (s.kind === 'repository')
+        out.push({
+          project: p.name,
+          type: p.type,
+          repo: s.repo,
+          branch: s.branch,
+          paths: s.paths,
+          allowPullRequests: s.allowPullRequests,
+        });
       else if (s.kind === 'api') out.push({ project: p.name, type: p.type, api: { name: s.name, baseUrl: s.baseUrl, docsUrl: s.docsUrl } });
       else out.push({ project: p.name, type: p.type, runbook: { title: s.title, url: s.url } });
     }

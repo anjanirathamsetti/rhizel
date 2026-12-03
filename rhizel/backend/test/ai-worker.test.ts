@@ -23,13 +23,18 @@ import {
   resumeRun,
   usageForRun,
   validateCheckpoint,
+  validateDecision,
+  validatePrRepositoryForRun,
   validateRunResult,
   validateStep,
   validateUsage,
   validateWrites,
 } from '../src/repositories/ai-worker-repository';
 import { insertSeedRuns } from '../src/repositories/ai-seed-repository';
-import { createUser } from '../src/repositories/account-repository';
+import { createSession, createUser, listAudit } from '../src/repositories/account-repository';
+import { saveApplicationSources } from '../src/repositories/source-repository';
+import { SESSION_COOKIE } from '../src/auth/session';
+import { POST as decisionRoute } from '../src/http/ai/runs/_id/decision';
 import { POST as claimRoute } from '../src/http/internal/ai/jobs/claim';
 import { POST as completeRoute } from '../src/http/internal/ai/runs/_id/complete';
 import { POST as stepsRoute } from '../src/http/internal/ai/runs/_id/steps';
@@ -50,7 +55,7 @@ describe.each(DRIVERS)('$name', ({ make }) => {
   });
   beforeEach(async () => {
     setDbForTesting(db);
-    await db.exec('truncate agent_runs, users cascade');
+    await db.exec('truncate agent_runs, users, source_projects, audit_log cascade');
   });
 
   const run = (over: Partial<NewRun> = {}) =>
@@ -336,6 +341,164 @@ describe.each(DRIVERS)('$name', ({ make }) => {
       const got = await call(checkpointGet, { method: 'GET', params: { thread: r.id }, url: 'http://localhost/x?ns=' });
       expect((await got.json()).checkpoint.checkpointId).toBe('c1');
     });
+
+    it('validates prUrl format, checks allowPullRequests on the run application, and audits opened PRs', async () => {
+      expect(validateRunResult({ outcome: 'pr-opened', prUrl: 'http://github.com/acme/orders/pull/1' })).toMatch(/prUrl/);
+      expect(validateRunResult({ outcome: 'pr-opened', prUrl: 'https://gitlab.com/acme/orders/pull/1' })).toMatch(/prUrl/);
+      expect(validateRunResult({ outcome: 'pr-opened', prUrl: 'https://github.com/acme/orders/issues/1' })).toMatch(/prUrl/);
+      expect(validateRunResult({ outcome: 'pr-opened', prUrl: 'https://github.com/acme/orders/pull/0' })).toMatch(/prUrl/);
+      expect(validateRunResult({ outcome: 'pr-opened', prUrl: 'https://github.com/acme/orders/pull/42' })).toBeUndefined();
+
+      await saveApplicationSources({
+        application: 'orders-api',
+        projects: [
+          {
+            id: 'p1',
+            name: 'orders',
+            type: 'backend',
+            sources: [
+              { id: 's1', kind: 'repository', repo: 'acme/orders-readonly', branch: 'main', paths: [], allowPullRequests: false },
+              { id: 's2', kind: 'repository', repo: 'acme/orders', branch: 'main', paths: [], allowPullRequests: true },
+            ],
+          },
+        ],
+      });
+      await saveApplicationSources({
+        application: 'billing-api',
+        projects: [
+          {
+            id: 'p2',
+            name: 'billing',
+            type: 'backend',
+            sources: [{ id: 's3', kind: 'repository', repo: 'acme/billing', branch: 'main', paths: [], allowPullRequests: true }],
+          },
+        ],
+      });
+
+      const r = await run({ application: 'orders-api' });
+      await claim('w1');
+
+      // repo on the run's app, but allowPullRequests is false
+      expect(
+        (
+          await call(completeRoute, {
+            params: { id: r.id },
+            body: { outcome: 'pr-opened', prUrl: 'https://github.com/acme/orders-readonly/pull/12' },
+          })
+        ).status,
+      ).toBe(400);
+
+      // repo has allowPullRequests, but belongs to another application
+      expect(
+        (
+          await call(completeRoute, {
+            params: { id: r.id },
+            body: { outcome: 'pr-opened', prUrl: 'https://github.com/acme/billing/pull/12' },
+          })
+        ).status,
+      ).toBe(400);
+      expect(await validatePrRepositoryForRun(r.id, 'https://github.com/acme/billing/pull/12')).toMatch(/not allowed/);
+
+      // direct repository call also enforces the source rule
+      await expect(completeRun(r.id, 'w1', { outcome: 'pr-opened', prUrl: 'https://github.com/acme/billing/pull/12' })).rejects.toThrow(
+        /not allowed/,
+      );
+
+      // allowed repo of the run's application succeeds and writes an audit entry
+      const ok = await call(completeRoute, {
+        params: { id: r.id },
+        body: { outcome: 'pr-opened', prUrl: 'https://github.com/Acme/Orders/pull/42', summary: 'Opened PR #42' },
+      });
+      expect(ok.status).toBe(200);
+      const finished = await getRun(r.id);
+      expect(finished).toMatchObject({
+        status: 'succeeded',
+        outcome: 'pr-opened',
+        prUrl: 'https://github.com/Acme/Orders/pull/42',
+      });
+      const entries = await listAudit();
+      expect(entries[0]).toMatchObject({
+        action: 'agent.pr.opened',
+        target: r.id,
+        details: { prUrl: 'https://github.com/Acme/Orders/pull/42', application: 'orders-api' },
+      });
+    });
+  });
+
+  describe('public approval decision API', () => {
+    const decide = (id: string, body: unknown, sessionToken?: string) => {
+      const headers: Record<string, string> = { 'content-type': 'application/json' };
+      if (sessionToken) headers.cookie = `${SESSION_COOKIE}=${sessionToken}`;
+      return decisionRoute(
+        new Request(`http://localhost/api/ai/runs/${id}/decision`, { method: 'POST', headers, body: JSON.stringify(body) }),
+        {
+          params: Promise.resolve({ id }),
+        },
+      );
+    };
+
+    it('enforces member+ role, awaiting_approval state, reason validation, and records audit entries', async () => {
+      expect(validateDecision(null)).toMatch(/JSON object/);
+      expect(validateDecision({ approve: 'yes' })).toMatch(/approve/);
+      expect(validateDecision({ approve: false, reason: 'x'.repeat(2001) })).toMatch(/2,000/);
+
+      const viewer = await createUser({ email: 'viewer@example.test', name: 'Val Viewer', role: 'viewer', passwordHash: 'fake-hash' });
+      const member = await createUser({ email: 'dana@example.test', name: 'Dana Ops', role: 'member', passwordHash: 'fake-hash' });
+      const viewerSession = await createSession(viewer.id, 7, {});
+      const memberSession = await createSession(member.id, 7, {});
+
+      const r = await run();
+      expect((await decide(r.id, { approve: true })).status).toBe(401);
+      expect((await decide(r.id, { approve: true }, viewerSession.token)).status).toBe(403);
+      expect((await decide('missing-run', { approve: true }, memberSession.token)).status).toBe(404);
+      // queued run is not awaiting approval
+      expect((await decide(r.id, { approve: true }, memberSession.token)).status).toBe(409);
+
+      await claim('w1');
+      // running run is not awaiting approval
+      expect((await decide(r.id, { approve: true }, memberSession.token)).status).toBe(409);
+
+      await awaitApproval(r.id, 'w1', '### Proposed pull request');
+      expect((await decide(r.id, { approve: 'bad' }, memberSession.token)).status).toBe(400);
+      expect((await decide(r.id, { approve: false, reason: 'y'.repeat(2001) }, memberSession.token)).status).toBe(400);
+
+      const approved = await decide(r.id, { approve: true }, memberSession.token);
+      expect(approved.status).toBe(200);
+      const approvedBody = await approved.json();
+      expect(approvedBody.run.status).toBe('queued');
+      // second decision while queued is rejected with 409
+      expect((await decide(r.id, { approve: false }, memberSession.token)).status).toBe(409);
+
+      const claimed = await claim('w2');
+      expect(claimed?.resume).toEqual({ approve: true, by: { id: member.id, name: 'Dana Ops' } });
+
+      // pause again and test decline with reason
+      await awaitApproval(r.id, 'w2', '### Proposed pull request');
+      const declined = await decide(r.id, { approve: false, reason: '  Hold off until freeze ends  ' }, memberSession.token);
+      expect(declined.status).toBe(200);
+      const resumedDecline = await claim('w3');
+      expect(resumedDecline?.resume).toEqual({
+        approve: false,
+        reason: 'Hold off until freeze ends',
+        by: { id: member.id, name: 'Dana Ops' },
+      });
+
+      const audits = await listAudit();
+      expect(audits.slice(0, 2)).toMatchObject([
+        {
+          actorEmail: 'dana@example.test',
+          action: 'agent.run.declined',
+          target: r.id,
+          details: { agent: 'rca', application: 'orders-api', reason: 'Hold off until freeze ends' },
+        },
+        {
+          actorEmail: 'dana@example.test',
+          action: 'agent.run.approved',
+          target: r.id,
+          details: { agent: 'rca', application: 'orders-api' },
+        },
+      ]);
+    });
   });
 
   /* ------------------------------ contract examples (shared with Python) ------------------------------ */
@@ -353,10 +516,12 @@ describe.each(DRIVERS)('$name', ({ make }) => {
         'claim-request.json',
         'claim-response.json',
         'complete-request.json',
+        'decision-request.json',
         'evidence-response.json',
         'fail-request.json',
         'finding-get-response.json',
         'finding-put-request.json',
+        'resume-payload.json',
         'step-request.json',
         'trace-response.json',
         'traces-response.json',
@@ -368,6 +533,7 @@ describe.each(DRIVERS)('$name', ({ make }) => {
       expect(validateStep(example('step-request.json'))).toBeUndefined();
       expect(validateUsage(example('usage-request.json').entries)).toBeUndefined();
       expect(validateRunResult(example('complete-request.json'))).toBeUndefined();
+      expect(validateDecision(example('decision-request.json'))).toBeUndefined();
       expect(validateCheckpoint(example('checkpoint-put-request.json'))).toBeUndefined();
       expect(validateWrites(example('checkpoint-writes-request.json').writes)).toBeUndefined();
       const fail = example('fail-request.json');
@@ -403,6 +569,20 @@ describe.each(DRIVERS)('$name', ({ make }) => {
       const got = await call(checkpointGet, { method: 'GET', params: { thread: r.id }, url: 'http://localhost/x?ns=' });
       const knownCp = new Set(keysDeep(example('checkpoint-get-response.json')));
       for (const key of keysDeep(await got.json())) expect(knownCp, `unknown field ${key}`).toContain(key);
+
+      await awaitApproval(r.id, 'w1', 'Proposed fix');
+      const session = await createSession(user.id, 7, {});
+      await decisionRoute(
+        new Request(`http://localhost/api/ai/runs/${r.id}/decision`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', cookie: `${SESSION_COOKIE}=${session.token}` },
+          body: JSON.stringify(example('decision-request.json')),
+        }),
+        { params: Promise.resolve({ id: r.id }) },
+      );
+      const resumed = await (await call(claimRoute, { body: { agents: ['rca'] }, worker: 'w2' })).json();
+      const knownResume = new Set(keysDeep(example('resume-payload.json')));
+      for (const key of keysDeep(resumed.job.resume)) expect(knownResume, `unknown resume field ${key}`).toContain(key);
     });
   });
 });
