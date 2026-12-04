@@ -1,5 +1,5 @@
 import 'server-only';
-import type { AgentRun, AgentRunDecisionRequest, AgentRunOutcome } from '@rhizel/shared/api-types';
+import type { AgentRun, AgentRunDecisionRequest, AgentRunModelCall, AgentRunOutcome } from '@rhizel/shared/api-types';
 import { getDb } from '../db/client';
 import { env } from '../env';
 import { audit } from './account-repository';
@@ -340,6 +340,39 @@ export async function usageForRun(runId: string): Promise<RunUsageTotals> {
     [runId],
   );
   return Object.fromEntries(Object.entries(r).map(([k, v]) => [k, Number(v ?? 0)])) as unknown as RunUsageTotals;
+}
+
+const MAX_MODEL_CALLS = 200;
+
+/** The run's model calls in the order they finished (at most 200), for the step list on the run page. */
+export async function modelCallsForRun(runId: string): Promise<AgentRunModelCall[]> {
+  const db = await getDb();
+  const rows = await db.query<{
+    node: string;
+    model: string;
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_tokens: number;
+    cache_write_tokens: number;
+    latency_ms: number | null;
+    cost_usd: number | null;
+    at: Date | string;
+  }>(
+    `select node, model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, latency_ms, cost_usd, at
+       from ai_usage where run_id = $1 order by at, id limit $2`,
+    [runId, MAX_MODEL_CALLS],
+  );
+  return rows.map((r) => ({
+    node: r.node,
+    model: r.model,
+    inputTokens: Number(r.input_tokens),
+    outputTokens: Number(r.output_tokens),
+    cacheReadTokens: Number(r.cache_read_tokens),
+    cacheWriteTokens: Number(r.cache_write_tokens),
+    latencyMs: r.latency_ms === null ? undefined : Number(r.latency_ms),
+    costUsd: r.cost_usd === null ? undefined : Number(r.cost_usd),
+    at: new Date(r.at).getTime(),
+  }));
 }
 
 /* ------------------------------------- checkpoints ------------------------------------- */
