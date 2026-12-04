@@ -22,6 +22,7 @@ import {
   recordUsage,
   resumeRun,
   usageForRun,
+  modelCallsForRun,
   validateCheckpoint,
   validateDecision,
   validatePrRepositoryForRun,
@@ -190,6 +191,17 @@ describe.each(DRIVERS)('$name', ({ make }) => {
       expect(await recordUsage(r.id, 'w2', [{ node: 'x', provider: 'p', model: 'm', inputTokens: 1, outputTokens: 1 }])).toBe(false);
       expect((await getRun(r.id))?.steps.map((s) => s.tool)).toEqual(['triage']);
       expect(await usageForRun(r.id)).toMatchObject({ calls: 1, inputTokens: 100, outputTokens: 10, cacheReadTokens: 80 });
+      const calls = await modelCallsForRun(r.id);
+      expect(calls).toHaveLength(1);
+      expect(calls[0]).toMatchObject({
+        node: 'triage',
+        model: 'm',
+        inputTokens: 100,
+        outputTokens: 10,
+        cacheReadTokens: 80,
+        cacheWriteTokens: 0,
+      });
+      expect(typeof calls[0].at).toBe('number');
     });
 
     it('announces claims and results on the live channel', async () => {

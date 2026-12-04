@@ -623,6 +623,21 @@ export interface AgentRunDetail extends AgentRun {
   usage?: AgentRunUsage;
   /** what people said about the result (public API only) */
   feedback?: AgentRunFeedback;
+  /** each model call in order, for the run's step list (public API only) */
+  modelCalls?: AgentRunModelCall[];
+}
+
+/** One model call a run made: which graph node, which model, tokens, time and cost. `at` is when it finished. */
+export interface AgentRunModelCall {
+  node: string;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  latencyMs?: number;
+  costUsd?: number;
+  at: number;
 }
 
 /** Model calls a run made, summed. */
